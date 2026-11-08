@@ -1,68 +1,75 @@
-# Breakout Rooms IBA — free Git + backend starter
+# Breakout Rooms IBA
 
-**Team:** Chemical X  
-**Project:** Software Engineering, Deliverable 6  
-**Implementation status:** local starter provided. It is **not** yet connected to your Supabase account or pushed to your GitHub account. Follow the steps below to finish those actions.
+Breakout Rooms IBA is a web application for managing breakout room bookings at the Institute of Business Administration, Karachi. Students can check room availability, request a booking, and track its status. Administrators can review requests and manage the rooms available for booking.
 
-This project follows the team's Deliverable 4 API contract and Deliverable 5 test strategy. Everything in the scaffold uses free/open-source libraries. Supabase and optional Render deployment require selecting their **Free** plan. Do not enter credit-card details or upgrade plans for this coursework.
+This repository contains the Software Engineering project developed by **Team Chemical X**.
 
-## 0. What is already included?
+## Team
 
-- `backend/` with Express, structured routes/controllers/services, secure CORS/HTTP headers, basic rate limits, and JSON errors
-- **Working Sprint 1 authentication code** (requires real configured database):
-  - `POST /api/v1/register` — student registration with IBA-pattern email and 5-digit ERP
-  - `POST /api/v1/verify-email` — 6-digit, one-use code, expires in 15 minutes
-  - `POST /api/v1/resend-verification` — invalidates previous code, has 60-second cooldown
-  - `POST /api/v1/login` — verified student or admin sign-in, 1-hour JWT
-  - `GET /api/v1/me` — protected user information from the database
-- `GET /api/v1/health` and `GET /api/v1/db-health` checks
-- `backend/sql/schema.sql` with users, email codes, rooms, blocks, bookings, history and notifications; row-level security enabled to prevent accidental anonymous REST exposure; non-overlapping approved bookings protected by PostgreSQL exclusion constraint
-- `backend/sql/seed_demo_rooms.sql` — OPTIONAL **fictitious** demo rooms, never real IBA inventory
-- `.gitignore`, `.env.example`, `scripts/init-git.sh`, and unit tests
+| Name | ERP |
+| --- | --- |
+| Fahad Azfar | 31659 |
+| Musab Bin Majid | 31656 |
+| Rija Warsi | 30511 |
+| Qadrain Qadir | 30571 |
 
-**Not built yet:** real frontend, full room and booking API endpoints, admin tools, production deployment, and an actual real-email SMTP configuration. Wireframes and architecture documents describe these future features, but they are not finished just because tables exist.
+## Technology stack
 
-## 1. Cost: keep it PKR 0
+| Component | Technology |
+| --- | --- |
+| Frontend | React (planned) |
+| Backend | Node.js, Express |
+| Database | PostgreSQL (Supabase) |
+| Authentication | JWT, bcrypt, email verification |
+| API testing | Postman, Node.js test runner |
+| Version control | Git, GitHub |
 
-| Component | Free option | Limitation |
-|---|---|---|
-| Git repository | GitHub Free, private repository | No payment needed; add teammates as collaborators |
-| Backend runtime | Node.js LTS + Express on your computer | Your laptop must be running |
-| Database | Supabase Free PostgreSQL | Two active free projects, 500 MB database each; inactive projects can pause |
-| API testing | `curl` or free Postman features | No paid plan necessary |
-| Later hosting | Render Free Node.js service | Sleeps after 15 minutes of inactivity; slow wake-up |
-| Email development | Console mode | **Not real email verification** |
-| Real verification email | SMTP account permitted for sending | Choose a genuinely free provider/account; limits and provider policies apply |
+The project can be developed locally using free tools and a Supabase Free database. No paid hosting service is required for local development.
 
-Official resources: https://supabase.com/pricing , https://docs.github.com/ , https://render.com/docs/free
+## Project status
 
-## 2. Install free tools
+Sprint 1 focuses on authentication and the initial development environment. The repository currently contains:
 
-Install **Node.js 20+** (LTS preferred), **Git**, and an editor such as **VS Code**. Open a terminal in the extracted `breakout-rooms-iba` folder.
+- Express API with registration, email verification, login, and authenticated user endpoints.
+- Database schema for users, rooms, bookings, room blocks, booking history, and notifications.
+- Database connectivity and health-check endpoints.
+- Input validation, JWT middleware, password hashing, and basic API rate limiting.
+- Unit tests for validation and verification-code helpers.
 
-```bash
-node --version
-npm --version
-git --version
+The React application, room availability endpoints, booking workflows, admin functionality, and production deployment are not yet implemented. Database schema files and wireframes describe those features but do not mean they are functional.
+
+## Directory structure
+
+```text
+breakout-rooms-iba/
+├── backend/
+│   ├── sql/                  # Database schema and sample room data
+│   ├── src/
+│   │   ├── config/           # Database and environment configuration
+│   │   ├── controllers/      # Request handlers
+│   │   ├── middleware/       # Authentication middleware
+│   │   ├── routes/           # API routes
+│   │   ├── services/         # Verification and email services
+│   │   └── utils/            # Validation and response helpers
+│   ├── test/                 # Unit tests
+│   ├── .env.example
+│   └── package.json
+├── frontend/
+├── scripts/
+└── README.md
 ```
 
-## 3. Create a Supabase Free database (browser — must do in your account)
+## Local setup
 
-1. Go to https://supabase.com/dashboard, sign in, and create a project in a **Free** organization.
-2. Set a strong database password and save it privately. Do not share it in group chats or GitHub.
-3. Open **SQL Editor → New query** and paste the entirety of `backend/sql/schema.sql`, then select **Run**. This creates the required tables.
-4. Optional: run `backend/sql/seed_demo_rooms.sql` for fictional demonstration rooms. Do not describe them as confirmed IBA inventory.
-5. In the Supabase dashboard choose **Connect → Session pooler**. This method works on IPv4-only networks without a paid IPv4 add-on. Copy the **complete** connection string (the username includes your project ref and the host is generated by Supabase). Use **port 5432**, not 6543, for a local persistent Express server.
-6. Replace `[YOUR-PASSWORD]` with your own password, URL-encoding any special characters (`@` → `%40`, `#` → `%23`, etc.), and add `?sslmode=require` if not already present. Do NOT use any paid IPv4 option.
-7. In **Table Editor**, confirm there are 7 tables. Make sure RLS is enabled and do not add broad public data policies.
+### Requirements
 
-For stronger SSL server identity validation, configure `sslmode=verify-full` with the Supabase CA certificate as instructed in their dashboard documentation. `require` encrypts the connection but does not independently verify its server identity.
+- Node.js 20 or later and npm
+- Git
+- A Supabase project on the Free plan
 
-Official instructions: https://supabase.com/docs/guides/database/connecting-to-postgres
+### 1. Install dependencies
 
-## 4. Configure and run backend
-
-From the project root:
+From the repository root:
 
 ```bash
 cd backend
@@ -70,129 +77,111 @@ npm install
 cp .env.example .env
 ```
 
-Edit `backend/.env`. Set `DATABASE_URL` to your actual Session pooler string. Generate TWO different, random secrets by running this command twice:
+### 2. Create the database
+
+1. Create a PostgreSQL project at [Supabase](https://supabase.com/dashboard) using its Free plan.
+2. Open **SQL Editor** and run [`backend/sql/schema.sql`](backend/sql/schema.sql).
+3. Verify that the seven tables were created.
+4. If sample rooms are needed for development, run [`backend/sql/seed_demo_rooms.sql`](backend/sql/seed_demo_rooms.sql). The records are examples, not confirmed IBA room information.
+5. In **Connect**, copy the PostgreSQL **Session pooler** connection string into `DATABASE_URL` in `backend/.env`. Use the complete username, hostname, and port supplied by Supabase. The session pooler supports networks that do not have IPv6 connectivity.
+
+Keep the database password and connection string private. The application connects to PostgreSQL from the Express server, not directly from the browser.
+
+### 3. Configure environment variables
+
+Update `backend/.env` with your database connection string and two different random secrets:
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Set the first output as `JWT_SECRET`, second as `OTP_PEPPER`. Never upload `backend/.env`.
+Run the command twice. Use one value for `JWT_SECRET` and the other for `OTP_PEPPER`.
 
-Start your API:
+| Variable | Description |
+| --- | --- |
+| `NODE_ENV` | `development` for local use |
+| `PORT` | API port, default `5000` |
+| `FRONTEND_URL` | Allowed frontend origin, default `http://localhost:5173` |
+| `DATABASE_URL` | PostgreSQL connection string from Supabase |
+| `JWT_SECRET` | Secret for signing access tokens |
+| `OTP_PEPPER` | Secret used when hashing verification codes |
+| `EMAIL_MODE` | `console` for local testing or `smtp` for actual email delivery |
+| `SMTP_*`, `MAIL_FROM` | Mail server settings when SMTP is enabled |
+
+`EMAIL_MODE=console` prints verification codes in the backend terminal for local testing. It does not verify ownership of an email account. Real email verification requires a configured SMTP sender; console mode is disabled in production.
+
+### 4. Start the backend
 
 ```bash
-npm test
 npm run check:db
+npm test
 npm run dev
 ```
 
-Open http://localhost:5000/api/v1/health and http://localhost:5000/api/v1/db-health.
+The API runs at `http://localhost:5000/api/v1` by default.
 
-Expected `/health`:
-
-```json
-{"success":true,"data":{"status":"ok","service":"breakout-rooms-iba-api","version":"v1"}}
-```
-
-Expected `/db-health` after configuring Supabase:
-
-```json
-{"success":true,"data":{"database":"connected"}}
-```
-
-If `check:db` fails, verify that (1) the Supabase project is not paused, (2) the complete Session pooler hostname/username/port are copied from Connect, (3) special password characters are URL-encoded, and (4) SSL mode is configured.
-
-## 5. Quick Sprint 1 API walkthrough (development mode)
-
-The default `EMAIL_MODE=console` prints the one-time code **only in your own backend terminal**. It does not send email and DOES NOT establish that the student owns the IBA mailbox. Use only local controlled test data.
-
-Register a **synthetic test account** (never use someone else's actual account or password):
+Check these endpoints:
 
 ```bash
-curl -i -X POST http://localhost:5000/api/v1/register \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"Demo Student","email":"demo.student@khi.iba.edu.pk","erp":"30001","password":"DemoPass123"}'
+curl http://localhost:5000/api/v1/health
+curl http://localhost:5000/api/v1/db-health
 ```
 
-Read the six-digit code from the backend terminal. Then:
+The first checks whether Express is running. The second checks PostgreSQL connectivity.
+
+## Available API endpoints
+
+All endpoints use the `/api/v1` prefix.
+
+| Method | Endpoint | Description | Authentication |
+| --- | --- | --- | --- |
+| GET | `/health` | Server health check | No |
+| GET | `/db-health` | Database health check | No |
+| POST | `/register` | Register a student account | No |
+| POST | `/verify-email` | Verify a six-digit code | No |
+| POST | `/resend-verification` | Request a new verification code | No |
+| POST | `/login` | Sign in and receive a JWT | No |
+| GET | `/me` | Get current user information | Bearer token |
+
+Student registration requires an `@khi.iba.edu.pk` email address and a five-digit ERP. Verification codes expire after 15 minutes. Access tokens expire after one hour. Email verification checks mailbox access; it is not official IBA single sign-on or enrollment verification.
+
+## Development commands
+
+Run these from `backend/`:
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the backend with file watching |
+| `npm start` | Start the backend normally |
+| `npm test` | Run unit tests |
+| `npm run check:db` | Check the database connection |
+
+## Git workflow
+
+- `main`: stable, reviewed code.
+- `develop`: integration branch for ongoing work.
+- `feature/*`: individual features and fixes.
+
+Create the development branch after the first commit and push it to GitHub:
 
 ```bash
-curl -i -X POST http://localhost:5000/api/v1/verify-email \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"demo.student@khi.iba.edu.pk","code":"REPLACE_WITH_CONSOLE_CODE"}'
-
-curl -i -X POST http://localhost:5000/api/v1/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"demo.student@khi.iba.edu.pk","password":"DemoPass123"}'
-```
-
-Copy the token received from login. Request `GET /api/v1/me`:
-
-```bash
-curl -H 'Authorization: Bearer PASTE_TOKEN_HERE' http://localhost:5000/api/v1/me
-```
-
-**Production real verification:** replace console mode with SMTP via `EMAIL_MODE=smtp` and fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM` for an account legitimately authorized to send email. Do not buy a domain or subscription without checking a genuine free option. The code deliberately refuses console mode when `NODE_ENV=production`.
-
-**IBA identity limitation:** verifying an email proves access to that mailbox, not active student enrollment or official IBA single sign-on.
-
-## 6. Initialize Git and create a PRIVATE GitHub repository
-
-From the **project root** (not `backend`), configure your Git author identity once if necessary:
-
-```bash
-git config --global user.name "YOUR_NAME"
-git config --global user.email "YOUR_EMAIL"
-```
-
-Then run:
-
-```bash
-bash scripts/init-git.sh
-```
-
-This initializes `main`, makes an initial commit, and creates `develop` **locally**. It does NOT automatically push anything.
-
-In your GitHub account, choose **New repository** → name `breakout-rooms-iba` → choose **Private** → create it **without** a pre-generated README, license or .gitignore (these already exist locally). Then run, replacing `YOUR_USERNAME`:
-
-```bash
-git remote add origin https://github.com/YOUR_USERNAME/breakout-rooms-iba.git
-git push -u origin main
+git switch -c develop
 git push -u origin develop
 ```
 
-GitHub may ask for browser authentication; use Git Credential Manager, GitHub CLI or a personal-access token, not your GitHub password. GitHub collaborators: **Settings → Collaborators → Add people**. Invite the other three members of Chemical X using their actual GitHub usernames/emails.
+For new work, branch from `develop` and submit a pull request when it is ready to merge. Add team members under **Repository Settings > Collaborators**.
 
-Before pushing, verify secrets are ignored:
+Before pushing, check `git status` to ensure `.env`, credentials, and `node_modules` are not staged. The repository only includes `.env.example` as a template.
 
-```bash
-git status
-git check-ignore backend/.env
-```
+## Database and security notes
 
-The second command should output `backend/.env` after you have created it. Never add it using `git add -f`.
+- Passwords are stored as bcrypt hashes.
+- JWTs are verified on protected routes, and user roles are read from the database.
+- Supabase Row Level Security is enabled on the project tables without public access policies.
+- PostgreSQL prevents overlapping approved bookings for the same room and time range.
+- Booking approval logic still needs a transactional conflict and room-availability recheck when the admin endpoints are implemented.
+- Test accounts and sample rooms should be used during development. Official room details and booking policies require confirmation from IBA.
 
-Suggested workflow: `main` for stable work, `develop` for team integration, `feature/auth-frontend` etc. for individual tasks. Open pull requests into `develop`; merge tested work into `main` for the demo.
+## Planned work
 
-## 7. Deliverable 6 evidence checklist
-
-- [ ] GitHub private repository link works
-- [ ] `main` and `develop` branches appear on GitHub
-- [ ] All three teammates have been invited to GitHub
-- [ ] No `.env`, passwords or tokens committed
-- [ ] Express backend starts (`/api/v1/health` returns success)
-- [ ] Supabase Free project created and `backend/sql/schema.sql` executed
-- [ ] All 7 tables exist and `/api/v1/db-health` returns connected
-- [ ] `npm test` passes
-- [ ] Backend README and environment examples committed
-- [ ] Jira work items reflect the Git/backend/database work and their assignees/hours
-
-The wireframe PDF is a **separate assignment upload**. Its existence does not confirm that these services have been configured.
-
-## 8. API and architecture alignment
-
-- Follows Deliverable 4 `/api/v1` response shape, JWT lifetime (1 hour), IBA email restriction, 5-digit ERP and verification-code expiry (15 minutes).
-- Uses the Deliverable 5 requirement to avoid real-student credentials and run destructive tests only in an isolated test DB. Supabase Free permits at most two active projects, so use one for now and create a second **only if quota allows** for later test staging.
-- Database blocks overlapping Approved bookings with an exclusion constraint; the future admin-approval API still needs an atomic recheck and room-row lock to enforce the project's capacity/block rules.
-- API currently supports authentication, health and DB health only. Room browsing, reservations, cancellations, notifications and admin APIs remain Sprint 2-4 work.
-- `forgot-password`/`reset-password` appear in the wireframes but are not part of Deliverable 4's current API contract; add separate stories/contracts before implementing.
+The remaining development work includes room listings and availability, booking requests and cancellations, booking status notifications, and the administrator dashboard. Features will be implemented according to the agreed sprint plan.

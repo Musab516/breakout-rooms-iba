@@ -1,5 +1,4 @@
--- OPTIONAL TEST DATA ONLY. These room names, locations and hours are fictitious placeholders.
--- Confirm real room inventory and rules with IBA before deployment.
+-- Sample data for development. Room details have not been verified by IBA.
 INSERT INTO public.rooms (id,name,location,capacity,status,bookable_start,bookable_end,facilities)
 VALUES
   ('room_demo_1','Demo Room 1','Example Main Campus Building',8,'Active','09:00','20:00',ARRAY['Whiteboard','Display']),

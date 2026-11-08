@@ -1,8 +1,3 @@
--- BREAKOUT ROOMS IBA | INITIAL DATABASE SCHEMA | CHEMICAL X
--- For Supabase Free PostgreSQL. Paste in Dashboard -> SQL Editor -> New query.
--- This creates tables only; it does NOT create real users or real IBA rooms.
--- Do not expose DATABASE_URL or postgres credentials to the React frontend.
-
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 CREATE TABLE IF NOT EXISTS public.users (
@@ -79,10 +74,8 @@ CREATE TABLE IF NOT EXISTS public.bookings (
 CREATE INDEX IF NOT EXISTS idx_bookings_student ON public.bookings(student_id, date DESC);
 CREATE INDEX IF NOT EXISTS idx_bookings_room_date ON public.bookings(room_id, date, status);
 
--- Last-line database protection against overlapping APPROVED bookings.
--- Adjacent times (10-11 and 11-12) do not overlap due to '[)' range.
--- Admin approval must STILL lock the room row and recheck closures/capacity
--- inside one transaction (implement in Sprint 4).
+-- Prevent overlapping approved bookings; adjacent time slots are allowed.
+-- Approval logic must also check room closures and capacity in a transaction.
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -121,8 +114,7 @@ CREATE TABLE IF NOT EXISTS public.notifications (
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON public.notifications(user_id,read,created_at DESC);
 
--- Defense in depth: block accidental anonymous Supabase REST access.
--- The Express server connects via PostgreSQL directly and checks user roles.
+-- Restrict access through Supabase's REST interface.
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.email_verification_codes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.rooms ENABLE ROW LEVEL SECURITY;
@@ -130,4 +122,3 @@ ALTER TABLE public.room_blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bookings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.booking_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
--- No anon/authenticated RLS policies added intentionally.

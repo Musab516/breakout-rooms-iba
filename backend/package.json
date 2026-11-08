@@ -2,7 +2,7 @@
   "name": "breakout-rooms-iba-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Breakout Rooms IBA - Express API (Team Chemical X)",
+  "description": "Backend API for Breakout Rooms IBA",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

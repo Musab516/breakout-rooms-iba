@@ -8,7 +8,6 @@ else
 fi
 git add .
 git commit -m "Initial project setup: Express API, database schema, and documentation"
-# A second branch exists, but the default branch stays main.
 git branch develop || true
 printf '\nGit initialized. Create an empty PRIVATE repository on GitHub, then run:\n'
 printf '  git remote add origin https://github.com/YOUR_USERNAME/breakout-rooms-iba.git\n'

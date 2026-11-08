@@ -12,7 +12,7 @@ async function authenticate(req, res, next) {
   try {
     const { rows } = await query('SELECT id, name, email, erp, role, email_verified, created_at FROM users WHERE id=$1', [decoded.sub]);
     if (!rows.length || (rows[0].role === 'Student' && !rows[0].email_verified)) return failure(res, 401, 'INVALID_TOKEN', 'Account not available.');
-    req.user = rows[0]; // role comes from DB, not just token.
+    req.user = rows[0];
     return next();
   } catch (err) { return next(err); }
 }
