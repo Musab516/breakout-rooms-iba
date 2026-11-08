@@ -1,0 +1,22 @@
+# Never commit secrets or credentials
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.crt
+**/service-account.json
+
+# Dependencies, generated files and local editor files
+node_modules/
+dist/
+build/
+coverage/
+.DS_Store
+.vscode/
+.idea/
+*.log
+npm-debug.log*
