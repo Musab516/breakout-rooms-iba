@@ -3,22 +3,23 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { pool, query } = require('../config/db');
 const { failure, publicUser } = require('../utils/api');
-const { cleanEmail, isIbaEmail, validPassword, validName, validErp, validCode } = require('../utils/validators');
+const { cleanEmail, isIbaEmail, validCode, registrationErrors } = require('../utils/validators');
 const { createCode, codeDigest, matchesCode } = require('../services/verification');
 const { sendVerificationCode } = require('../services/email');
 
 function isUniqueViolation(err) { return err && err.code === '23505'; }
 function duplicateResponse(res, err) {
-  if (/erp/i.test(err.constraint || '')) return failure(res, 409, 'ERP_ALREADY_REGISTERED', 'ERP number is already registered.');
-  return failure(res, 409, 'EMAIL_ALREADY_REGISTERED', 'Email is already registered.');
+  if (/erp/i.test(err.constraint || '')) {
+    return failure(res, 409, 'ERP_ALREADY_REGISTERED', 'ERP number is already registered.', { erp: 'This ERP is already registered.' });
+  }
+  return failure(res, 409, 'EMAIL_ALREADY_REGISTERED', 'Email is already registered.', { email: 'This email is already registered.' });
 }
 
 async function register(req, res, next) {
   const { name, erp, password } = req.body || {};
   const email = cleanEmail(req.body?.email);
-  if (!validName(name) || !isIbaEmail(email) || !validErp(erp) || !validPassword(password)) {
-    return failure(res, 400, 'VALIDATION_ERROR', 'Provide name (2-100 chars), IBA email, 5-digit ERP and password (8-64 chars with upper/lowercase and digit).');
-  }
+  const fields = registrationErrors({ name, email, erp, password });
+  if (Object.keys(fields).length) return failure(res, 400, 'VALIDATION_ERROR', 'Some fields are invalid.', fields);
   const client = await pool.connect().catch(next);
   if (!client) return;
   try {

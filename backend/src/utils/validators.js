@@ -9,4 +9,12 @@ function validPassword(s) { return typeof s === 'string' && s.length >= 8 && s.l
 function validName(s) { return typeof s === 'string' && s.trim().length >= 2 && s.trim().length <= 100; }
 function validErp(s) { return typeof s === 'string' && /^\d{5}$/.test(s); }
 function validCode(s) { return typeof s === 'string' && /^\d{6}$/.test(s); }
-module.exports = { cleanEmail, isIbaEmail, validPassword, validName, validErp, validCode };
+function registrationErrors({ name, email, erp, password } = {}) {
+  const fields = {};
+  if (!validName(name)) fields.name = 'Enter your full name (2-100 characters).';
+  if (!isIbaEmail(email)) fields.email = 'Use your IBA email ending in @khi.iba.edu.pk.';
+  if (!validErp(erp)) fields.erp = 'ERP must be exactly 5 digits.';
+  if (!validPassword(password)) fields.password = 'Password must be 8-64 characters with an uppercase letter, a lowercase letter and a digit.';
+  return fields;
+}
+module.exports = { cleanEmail, isIbaEmail, validPassword, validName, validErp, validCode, registrationErrors };
