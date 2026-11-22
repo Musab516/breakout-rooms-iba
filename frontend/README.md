@@ -20,4 +20,5 @@ Open http://localhost:5173. The Vite dev server proxies `/api` to `http://localh
 | --- | --- | --- |
 | `/register` | SCRUM-11 | Done |
 | `/verify` | SCRUM-12, SCRUM-13 | Done |
-| `/login` | SCRUM-14 | Placeholder |
+| `/login` | SCRUM-14 | Done |
+| `/student` | SCRUM-14 | Placeholder dashboard |

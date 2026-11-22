@@ -95,3 +95,6 @@ body { margin: 0; }
 .link-btn:disabled { color: var(--muted); text-decoration: none; cursor: default; }
 
 .resend { margin-top: 18px; text-align: center; color: var(--muted); font-size: 0.95rem; }
+
+.btn--secondary { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+.btn--secondary:hover:not(:disabled) { background: #f8eef0; }
