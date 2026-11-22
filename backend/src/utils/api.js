@@ -1,5 +1,6 @@
-function failure(res, status, code, message) {
-  return res.status(status).json({ success: false, error: { code, message } });
+function failure(res, status, code, message, fields) {
+  const error = fields ? { code, message, fields } : { code, message };
+  return res.status(status).json({ success: false, error });
 }
 function publicUser(user) {
   return {
