@@ -38,7 +38,11 @@ async function register(req, res, next) {
        VALUES($1,$2,NOW() + INTERVAL '15 minutes')`, [id, codeDigest(id, code)]
     );
     try { await sendVerificationCode(email, code); }
-    catch (error) { await client.query('ROLLBACK'); return failure(res, 503, 'EMAIL_PROVIDER_UNAVAILABLE', 'Verification email could not be sent.'); }
+    catch (error) {
+      console.error('Verification email failed:', error.code || '', error.response || error.message);
+      await client.query('ROLLBACK');
+      return failure(res, 503, 'EMAIL_PROVIDER_UNAVAILABLE', 'Verification email could not be sent.');
+    }
     await client.query('COMMIT');
     return res.status(201).json({ success: true, data: publicUser(rows[0]), warnings: ['Verification code sent to the registered email.'] });
   } catch (err) {
@@ -125,7 +129,11 @@ async function resendVerification(req, res, next) {
     await client.query(`INSERT INTO email_verification_codes(user_id,code_hash,expires_at)
       VALUES ($1,$2,NOW()+INTERVAL '15 minutes')`, [user.id, codeDigest(user.id, code)]);
     try { await sendVerificationCode(email, code); }
-    catch (err) { await client.query('ROLLBACK'); return failure(res, 503, 'EMAIL_PROVIDER_UNAVAILABLE', 'Verification email could not be sent.'); }
+    catch (error) {
+      console.error('Verification email failed:', error.code || '', error.response || error.message);
+      await client.query('ROLLBACK');
+      return failure(res, 503, 'EMAIL_PROVIDER_UNAVAILABLE', 'Verification email could not be sent.');
+    }
     await client.query('COMMIT');
     return res.json({ success: true, data: { verificationCodeSent: true, resendAvailableInSeconds: RESEND_COOLDOWN_SECONDS } });
   } catch (err) { await client.query('ROLLBACK').catch(() => {}); return next(err); }
