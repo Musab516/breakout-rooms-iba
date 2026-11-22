@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Field from '../components/Field';
 import { apiRequest } from '../api';
 import { validateRegistration, passwordChecks } from '../validation';
+import { setResendAt } from '../resendCooldown';
 
 const EMPTY = { name: '', email: '', erp: '', password: '' };
 
@@ -44,7 +45,8 @@ export default function Register() {
     setSubmitting(false);
 
     if (res.ok) {
-      navigate('/verify', { state: { email: res.data.email } });
+      setResendAt(res.data.email, 60);
+      navigate(`/verify?email=${encodeURIComponent(res.data.email)}`);
       return;
     }
     if (res.error.fields) {

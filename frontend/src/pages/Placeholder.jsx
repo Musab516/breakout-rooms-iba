@@ -6,7 +6,7 @@ export default function Placeholder({ title, story }) {
     <main className="auth">
       <div className="card">
         <h1>{title}</h1>
-        {state?.email && <p className="card__lead">A 6-digit code was sent to <strong>{state.email}</strong>.</p>}
+        {state?.notice && <div className="banner banner--success" role="status">{state.notice}</div>}
         <p className="card__lead">This screen is built in {story}.</p>
         <p className="card__foot"><Link to="/register">Back to registration</Link></p>
       </div>
