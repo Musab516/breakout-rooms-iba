@@ -9,7 +9,7 @@ const { failure } = require('./utils/api');
 const app = express();
 app.disable('x-powered-by');
 app.use(helmet());
-app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173' }));
+app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173', exposedHeaders: ['Retry-After'] }));
 app.use(express.json({ limit: '20kb' }));
 app.use('/api/v1', health);
 app.use('/api/v1', rateLimit({ windowMs: 60 * 1000, limit: 100, standardHeaders: 'draft-7', legacyHeaders: false }), auth);

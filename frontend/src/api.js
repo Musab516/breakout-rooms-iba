@@ -18,9 +18,11 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
 
   const payload = await res.json().catch(() => null);
   if (res.ok && payload?.success) return { ok: true, status: res.status, data: payload.data, warnings: payload.warnings };
+  const retryAfter = Number(res.headers.get('Retry-After')) || undefined;
   return {
     ok: false,
     status: res.status,
+    retryAfter,
     error: payload?.error || { code: 'UNEXPECTED_RESPONSE', message: 'Something went wrong. Please try again.' }
   };
 }
