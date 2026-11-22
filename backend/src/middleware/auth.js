@@ -16,5 +16,7 @@ async function authenticate(req, res, next) {
     return next();
   } catch (err) { return next(err); }
 }
-function requireRole(role) { return (req, res, next) => req.user?.role === role ? next() : failure(res, 403, 'FORBIDDEN_ROLE', 'Permission denied.'); }
+function requireRole(...roles) {
+  return (req, res, next) => (roles.includes(req.user?.role) ? next() : failure(res, 403, 'FORBIDDEN_ROLE', 'Permission denied.'));
+}
 module.exports = { authenticate, requireRole };

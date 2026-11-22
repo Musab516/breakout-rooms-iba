@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { pool, query } = require('../config/db');
 const { failure, publicUser } = require('../utils/api');
-const { cleanEmail, isIbaEmail, validCode, registrationErrors } = require('../utils/validators');
+const { cleanEmail, isIbaEmail, validCode, registrationErrors, loginErrors } = require('../utils/validators');
 const { createCode, codeDigest, matchesCode } = require('../services/verification');
 const { sendVerificationCode } = require('../services/email');
 
@@ -38,7 +38,11 @@ async function register(req, res, next) {
        VALUES($1,$2,NOW() + INTERVAL '15 minutes')`, [id, codeDigest(id, code)]
     );
     try { await sendVerificationCode(email, code); }
-    catch (error) { await client.query('ROLLBACK'); return failure(res, 503, 'EMAIL_PROVIDER_UNAVAILABLE', 'Verification email could not be sent.'); }
+    catch (error) {
+      console.error('Verification email failed:', error.code || '', error.response || error.message);
+      await client.query('ROLLBACK');
+      return failure(res, 503, 'EMAIL_PROVIDER_UNAVAILABLE', 'Verification email could not be sent.');
+    }
     await client.query('COMMIT');
     return res.status(201).json({ success: true, data: publicUser(rows[0]), warnings: ['Verification code sent to the registered email.'] });
   } catch (err) {
@@ -48,6 +52,7 @@ async function register(req, res, next) {
 }
 
 const MAX_CODE_ATTEMPTS = 5;
+const TOKEN_TTL_SECONDS = 3600;
 const RESEND_COOLDOWN_SECONDS = 60;
 const EMAIL_FIELD_ERROR = 'Use your IBA email ending in @khi.iba.edu.pk.';
 
@@ -125,26 +130,39 @@ async function resendVerification(req, res, next) {
     await client.query(`INSERT INTO email_verification_codes(user_id,code_hash,expires_at)
       VALUES ($1,$2,NOW()+INTERVAL '15 minutes')`, [user.id, codeDigest(user.id, code)]);
     try { await sendVerificationCode(email, code); }
-    catch (err) { await client.query('ROLLBACK'); return failure(res, 503, 'EMAIL_PROVIDER_UNAVAILABLE', 'Verification email could not be sent.'); }
+    catch (error) {
+      console.error('Verification email failed:', error.code || '', error.response || error.message);
+      await client.query('ROLLBACK');
+      return failure(res, 503, 'EMAIL_PROVIDER_UNAVAILABLE', 'Verification email could not be sent.');
+    }
     await client.query('COMMIT');
     return res.json({ success: true, data: { verificationCodeSent: true, resendAvailableInSeconds: RESEND_COOLDOWN_SECONDS } });
   } catch (err) { await client.query('ROLLBACK').catch(() => {}); return next(err); }
   finally { client.release(); }
 }
 
+let dummyHash;
+function timingSafeMiss(password) {
+  dummyHash ||= bcrypt.hash('timing-equaliser-not-a-real-password', 12);
+  return dummyHash.then(hash => bcrypt.compare(password, hash)).then(() => false);
+}
+
 async function login(req, res, next) {
   const email = cleanEmail(req.body?.email);
   const password = req.body?.password;
-  if (!email || typeof password !== 'string') return failure(res, 400, 'VALIDATION_ERROR', 'Email and password are required.');
+  const fields = loginErrors({ email, password });
+  if (Object.keys(fields).length) return failure(res, 400, 'VALIDATION_ERROR', 'Some fields are invalid.', fields);
   try {
     const found = await query('SELECT id,name,email,role,email_verified,password_hash FROM users WHERE email=$1', [email]);
     const user = found.rows[0];
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-      return failure(res, 401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
-    }
+    const passwordOk = user ? await bcrypt.compare(password, user.password_hash) : await timingSafeMiss(password);
+    if (!passwordOk) return failure(res, 401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
     if (user.role === 'Student' && !user.email_verified) return failure(res, 403, 'EMAIL_NOT_VERIFIED', 'Verify your IBA email before signing in.');
-    const token = jwt.sign({ role: user.role }, process.env.JWT_SECRET, { subject: user.id, expiresIn: '1h', algorithm: 'HS256' });
-    return res.json({ success: true, data: { token, tokenType: 'Bearer', expiresIn: 3600, user: { id: user.id, name: user.name, role: user.role } } });
+    const token = jwt.sign({ role: user.role }, process.env.JWT_SECRET, { subject: user.id, expiresIn: TOKEN_TTL_SECONDS, algorithm: 'HS256' });
+    return res.json({
+      success: true,
+      data: { token, tokenType: 'Bearer', expiresIn: TOKEN_TTL_SECONDS, user: { id: user.id, name: user.name, role: user.role } }
+    });
   } catch (err) { return next(err); }
 }
 
