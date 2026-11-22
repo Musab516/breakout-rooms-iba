@@ -47,10 +47,24 @@ async function register(req, res, next) {
   } finally { client.release(); }
 }
 
+const MAX_CODE_ATTEMPTS = 5;
+const RESEND_COOLDOWN_SECONDS = 60;
+const EMAIL_FIELD_ERROR = 'Use your IBA email ending in @khi.iba.edu.pk.';
+
+function invalidCode(res, locked) {
+  const message = locked
+    ? 'Too many incorrect attempts. Request a new code.'
+    : 'Incorrect, expired or used verification code.';
+  return failure(res, 400, 'INVALID_VERIFICATION_CODE', message, { code: message });
+}
+
 async function verifyEmail(req, res, next) {
   const email = cleanEmail(req.body?.email);
   const code = req.body?.code;
-  if (!isIbaEmail(email) || !validCode(code)) return failure(res, 400, 'VALIDATION_ERROR', 'Provide a valid IBA email and a 6-digit code.');
+  const fields = {};
+  if (!isIbaEmail(email)) fields.email = EMAIL_FIELD_ERROR;
+  if (!validCode(code)) fields.code = 'Enter the 6-digit code from your email.';
+  if (Object.keys(fields).length) return failure(res, 400, 'VALIDATION_ERROR', 'Some fields are invalid.', fields);
   const client = await pool.connect().catch(next);
   if (!client) return;
   try {
@@ -59,12 +73,24 @@ async function verifyEmail(req, res, next) {
     if (!found.rows.length) { await client.query('ROLLBACK'); return failure(res, 404, 'USER_NOT_FOUND', 'User not found.'); }
     const user = found.rows[0];
     const latest = await client.query(
-      'SELECT id,code_hash,expires_at,consumed_at FROM email_verification_codes WHERE user_id=$1 ORDER BY id DESC LIMIT 1 FOR UPDATE', [user.id]
+      `SELECT id, code_hash, consumed_at, failed_attempts, expires_at > NOW() AS live
+       FROM email_verification_codes WHERE user_id=$1 ORDER BY id DESC LIMIT 1 FOR UPDATE`, [user.id]
     );
     const rec = latest.rows[0];
-    const valid = !user.email_verified && rec && !rec.consumed_at && new Date(rec.expires_at).getTime() > Date.now()
-      && matchesCode(codeDigest(user.id, code), rec.code_hash);
-    if (!valid) { await client.query('ROLLBACK'); return failure(res, 400, 'INVALID_VERIFICATION_CODE', 'Incorrect, expired or used verification code.'); }
+    if (user.email_verified || !rec || rec.consumed_at || !rec.live) {
+      await client.query('ROLLBACK');
+      return invalidCode(res, rec && rec.failed_attempts >= MAX_CODE_ATTEMPTS);
+    }
+    if (!matchesCode(codeDigest(user.id, code), rec.code_hash)) {
+      const attempts = rec.failed_attempts + 1;
+      await client.query(
+        `UPDATE email_verification_codes
+         SET failed_attempts=$2::smallint, consumed_at = CASE WHEN $2::smallint >= $3::smallint THEN NOW() ELSE consumed_at END
+         WHERE id=$1`, [rec.id, attempts, MAX_CODE_ATTEMPTS]
+      );
+      await client.query('COMMIT');
+      return invalidCode(res, attempts >= MAX_CODE_ATTEMPTS);
+    }
     await client.query('UPDATE email_verification_codes SET consumed_at=NOW() WHERE id=$1', [rec.id]);
     await client.query('UPDATE users SET email_verified=true WHERE id=$1', [user.id]);
     await client.query('COMMIT');
@@ -75,7 +101,7 @@ async function verifyEmail(req, res, next) {
 
 async function resendVerification(req, res, next) {
   const email = cleanEmail(req.body?.email);
-  if (!isIbaEmail(email)) return failure(res, 400, 'VALIDATION_ERROR', 'Provide a valid IBA email.');
+  if (!isIbaEmail(email)) return failure(res, 400, 'VALIDATION_ERROR', 'Some fields are invalid.', { email: EMAIL_FIELD_ERROR });
   const client = await pool.connect().catch(next);
   if (!client) return;
   try {
@@ -84,10 +110,15 @@ async function resendVerification(req, res, next) {
     if (!found.rows.length) { await client.query('ROLLBACK'); return failure(res, 404, 'USER_NOT_FOUND', 'User not found.'); }
     const user = found.rows[0];
     if (user.email_verified) { await client.query('ROLLBACK'); return failure(res, 422, 'INVALID_STATUS_TRANSITION', 'Account is already verified.'); }
-    const latest = await client.query('SELECT created_at FROM email_verification_codes WHERE user_id=$1 ORDER BY id DESC LIMIT 1', [user.id]);
-    if (latest.rows[0] && Date.now() - new Date(latest.rows[0].created_at).getTime() < 60000) {
+    const latest = await client.query(
+      `SELECT CEIL(EXTRACT(EPOCH FROM (created_at + make_interval(secs => $2) - NOW())))::int AS wait
+       FROM email_verification_codes WHERE user_id=$1 ORDER BY id DESC LIMIT 1`, [user.id, RESEND_COOLDOWN_SECONDS]
+    );
+    const wait = latest.rows[0]?.wait;
+    if (wait > 0) {
       await client.query('ROLLBACK');
-      return failure(res, 429, 'RATE_LIMITED', 'Please wait one minute before requesting another code.');
+      res.set('Retry-After', String(wait));
+      return failure(res, 429, 'RATE_LIMITED', `Please wait ${wait} seconds before requesting another code.`);
     }
     await client.query('UPDATE email_verification_codes SET consumed_at=NOW() WHERE user_id=$1 AND consumed_at IS NULL', [user.id]);
     const code = createCode();
@@ -96,7 +127,7 @@ async function resendVerification(req, res, next) {
     try { await sendVerificationCode(email, code); }
     catch (err) { await client.query('ROLLBACK'); return failure(res, 503, 'EMAIL_PROVIDER_UNAVAILABLE', 'Verification email could not be sent.'); }
     await client.query('COMMIT');
-    return res.json({ success: true, data: { verificationCodeSent: true } });
+    return res.json({ success: true, data: { verificationCodeSent: true, resendAvailableInSeconds: RESEND_COOLDOWN_SECONDS } });
   } catch (err) { await client.query('ROLLBACK').catch(() => {}); return next(err); }
   finally { client.release(); }
 }
