@@ -34,9 +34,10 @@ Sprint 1 focuses on authentication and the initial development environment. The 
 - Database schema for users, rooms, bookings, room blocks, booking history, and notifications.
 - Database connectivity and health-check endpoints.
 - Input validation, JWT middleware, password hashing, and basic API rate limiting.
-- Unit tests for validation and verification-code helpers.
+- Unit tests, plus integration tests for every Sprint 1 auth test case (TC-01 to TC-07, TC-32 step 3).
+- React frontend (`frontend/`) with register, verify, sign-in, and placeholder student and admin dashboards.
 
-The React application, room availability endpoints, booking workflows, admin functionality, and production deployment are not yet implemented. Database schema files and wireframes describe those features but do not mean they are functional.
+Room availability endpoints, booking workflows, admin room management, and production deployment are not yet implemented. Database schema files and wireframes describe those features but do not mean they are functional.
 
 ## Directory structure
 
@@ -129,6 +130,24 @@ curl http://localhost:5000/api/v1/db-health
 
 The first checks whether Express is running. The second checks PostgreSQL connectivity.
 
+### 5. Create an admin account
+
+Admins cannot self-register. Create one from `backend/`:
+
+```bash
+ADMIN_NAME="Rooms Admin" ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD='Str0ngAdminPass' npm run create-admin
+```
+
+Running it again with the same email resets that admin's password. It refuses an email that already belongs to a student.
+
+### 6. Start the frontend
+
+See `frontend/README.md`. In short: `cd frontend && npm install && npm run dev`, then open `http://localhost:5173`.
+
+### Database migrations
+
+If your database was created before a migration was added, run the files in `backend/sql/migrations/` in order (Supabase: SQL Editor). Each one is safe to run twice.
+
 ## Available API endpoints
 
 All endpoints use the `/api/v1` prefix.
@@ -153,8 +172,11 @@ Run these from `backend/`:
 | --- | --- |
 | `npm run dev` | Start the backend with file watching |
 | `npm start` | Start the backend normally |
-| `npm test` | Run unit tests |
+| `npm test` | Run unit tests; integration tests also run when `TEST_DATABASE_URL` is set |
 | `npm run check:db` | Check the database connection |
+| `npm run create-admin` | Create an admin, or reset an admin's password |
+
+`TEST_DATABASE_URL` must point to a throwaway database loaded with `sql/schema.sql`. The integration tests empty the tables, so never point it at Supabase.
 
 ## Git workflow
 

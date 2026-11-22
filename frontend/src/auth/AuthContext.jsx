@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { apiRequest } from '../api';
 
 const STORAGE_KEY = 'br.session';
 const AuthContext = createContext(null);
+export const EXPIRED_NOTICE = 'Your session expired. Please sign in again.';
 
 function readSession() {
   try {
@@ -24,19 +26,45 @@ export function homeFor(role) {
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(readSession);
+  const [endNotice, setEndNotice] = useState(null);
 
   const signIn = useCallback(({ token, expiresIn, user }) => {
     const next = { token, user, expiresAt: Date.now() + expiresIn * 1000 };
     writeSession(next);
+    setEndNotice(null);
     setSession(next);
   }, []);
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback((notice = null) => {
     writeSession(null);
+    setEndNotice(notice);
     setSession(null);
   }, []);
 
-  const value = useMemo(() => ({ session, signIn, signOut }), [session, signIn, signOut]);
+  useEffect(() => {
+    if (!session) return undefined;
+    const timer = setTimeout(() => signOut(EXPIRED_NOTICE), Math.max(0, session.expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [session, signOut]);
+
+  useEffect(() => {
+    function syncTabs(event) {
+      if (event.key === STORAGE_KEY) setSession(readSession());
+    }
+    window.addEventListener('storage', syncTabs);
+    return () => window.removeEventListener('storage', syncTabs);
+  }, []);
+
+  const authedRequest = useCallback(async (path, options = {}) => {
+    const res = await apiRequest(path, { ...options, token: session?.token });
+    if (res.status === 401) signOut(EXPIRED_NOTICE);
+    return res;
+  }, [session, signOut]);
+
+  const value = useMemo(
+    () => ({ session, endNotice, signIn, signOut, authedRequest }),
+    [session, endNotice, signIn, signOut, authedRequest]
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

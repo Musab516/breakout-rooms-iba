@@ -98,3 +98,7 @@ body { margin: 0; }
 
 .btn--secondary { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
 .btn--secondary:hover:not(:disabled) { background: #f8eef0; }
+
+.profile { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 20px; font-size: 0.95rem; }
+.profile dt { color: var(--muted); }
+.profile dd { margin: 0; overflow-wrap: anywhere; }
