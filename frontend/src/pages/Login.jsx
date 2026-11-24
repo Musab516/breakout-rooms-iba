@@ -63,8 +63,8 @@ export default function Login() {
   return (
     <main className="auth">
       <div className="card">
-        <h1>Sign in</h1>
-        <p className="card__lead">Use your IBA email to book breakout rooms.</p>
+        <h1>Welcome back</h1>
+        <p className="card__lead">Sign in with your IBA account.</p>
 
         {banner && (
           <div className={`banner banner--${banner.type}`} role={banner.type === 'error' ? 'alert' : 'status'}>
@@ -75,7 +75,7 @@ export default function Login() {
         <form onSubmit={submit} noValidate>
           <Field id="login-email" label="Email" error={errors.email}>
             {props => (
-              <input {...props} type="email" autoComplete="username" inputMode="email" placeholder="you@khi.iba.edu.pk"
+              <input {...props} type="email" autoComplete="username" inputMode="email" placeholder="name@khi.iba.edu.pk"
                 autoFocus={!state?.email} value={email} onChange={e => setEmail(e.target.value)} />
             )}
           </Field>
@@ -92,7 +92,9 @@ export default function Login() {
           </button>
         </form>
 
-        <p className="card__foot">New here? <Link to="/register">Create an account</Link></p>
+        <p className="card__foot">New to Breakout Rooms? <Link to="/register">Create account</Link></p>
+
+        <p className="note">Only verified IBA student accounts can request rooms.</p>
       </div>
     </main>
   );
