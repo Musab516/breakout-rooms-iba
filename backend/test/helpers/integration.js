@@ -5,8 +5,10 @@ const bcrypt = require('bcryptjs');
 const DB = process.env.TEST_DATABASE_URL;
 const skip = DB ? false : 'TEST_DATABASE_URL not set (use a disposable database, never the shared Supabase one)';
 
-function useIntegrationServer() {
-  const ctx = { skip, sent: [], emailShouldFail: false };
+const TABLES = 'users, email_verification_codes, rooms, room_blocks, bookings, booking_events, notifications';
+
+function useIntegrationServer({ rateLimit } = {}) {
+  const ctx = { skip, sent: [], bookingEmails: [], emailShouldFail: false };
 
   test.before(async () => {
     if (skip) return;
@@ -14,11 +16,17 @@ function useIntegrationServer() {
     process.env.OTP_PEPPER = 'test_only_pepper_value_that_is_long_enough_123456';
     process.env.JWT_SECRET = 'test_only_jwt_secret_value_that_is_long_enough_1234';
     process.env.EMAIL_MODE = 'console';
+    process.env.RATE_LIMIT_PER_MINUTE = String(rateLimit || 100000);
     const email = require('../../src/services/email');
     email.sendVerificationCode = async (to, code) => {
       if (ctx.emailShouldFail) throw new Error('mock mail failure');
       ctx.sent.push({ to, code });
     };
+    email.sendBookingEmail = async (to, type, details) => {
+      if (ctx.emailShouldFail) throw new Error('mock mail failure');
+      ctx.bookingEmails.push({ to, type, details });
+    };
+    ctx.clock = require('../../src/utils/clock');
     ctx.pool = require('../../src/config/db').pool;
     const app = require('../../src/app');
     await new Promise(r => { ctx.server = app.listen(0, r); });
@@ -34,8 +42,10 @@ function useIntegrationServer() {
   test.beforeEach(async () => {
     if (skip) return;
     ctx.sent = [];
+    ctx.bookingEmails = [];
     ctx.emailShouldFail = false;
-    await ctx.pool.query('TRUNCATE users, email_verification_codes CASCADE');
+    ctx.clock.setNow(null);
+    await ctx.pool.query(`TRUNCATE ${TABLES} CASCADE`);
   });
 
   ctx.request = async (method, path, { body, token, headers = {} } = {}) => {
@@ -54,6 +64,35 @@ function useIntegrationServer() {
     );
     return { id, name, email, erp, password, role };
   };
+
+  ctx.createRoom = async ({ id = `room_${randomUUID().slice(0, 8)}`, name, location = 'Main Campus', capacity = 8, status = 'Active', start = '09:00', end = '20:00', facilities = [] } = {}) => {
+    await ctx.pool.query(
+      `INSERT INTO rooms (id, name, location, capacity, status, bookable_start, bookable_end, facilities) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [id, name || `Room ${id}`, location, capacity, status, start, end, facilities]
+    );
+    return { id, name: name || `Room ${id}`, capacity };
+  };
+
+  ctx.createBlock = async (roomId, date, start, end, reason = 'Maintenance') => {
+    await ctx.pool.query(
+      'INSERT INTO room_blocks (id, room_id, date, start_time, end_time, reason) VALUES ($1,$2,$3,$4,$5,$6)',
+      [`blk_${randomUUID()}`, roomId, date, start, end, reason]
+    );
+  };
+
+  // Inserts directly, skipping API checks, to set up states like Approved or already-started bookings.
+  ctx.insertBooking = async ({ studentId, roomId, date, start, end, status = 'Pending', purpose = 'Group study', attendeeCount = 2 }) => {
+    const id = `bk_${randomUUID()}`;
+    await ctx.pool.query(
+      `INSERT INTO bookings (id, student_id, room_id, date, start_time, end_time, purpose, attendee_count, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [id, studentId, roomId, date, start, end, purpose, attendeeCount, status]
+    );
+    return id;
+  };
+
+  // Fix "now" in Asia/Karachi local time, e.g. setKarachiNow('2026-10-05', '10:30').
+  ctx.setKarachiNow = (date, time) => ctx.clock.setNow(`${date}T${time}:00+05:00`);
 
   ctx.login = async (email, password = 'Str0ngPass1') => (await ctx.request('POST', '/login', { body: { email, password } })).body.data?.token;
 
