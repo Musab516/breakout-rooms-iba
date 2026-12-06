@@ -144,6 +144,16 @@ Running it again with the same email resets that admin's password. It refuses an
 
 See `frontend/README.md`. In short: `cd frontend && npm install && npm run dev`, then open `http://localhost:5173`.
 
+### 7. Add rooms
+
+Room management screens arrive in Sprint 4. Until then, seed the three test-plan rooms from `backend/`:
+
+```bash
+npm run seed-rooms
+```
+
+The server also runs a job every 15 minutes that rejects Pending requests whose start time has passed and marks finished Approved bookings Completed. Set `BOOKING_JOBS=off` to disable it.
+
 ### Database migrations
 
 If your database was created before a migration was added, run the files in `backend/sql/migrations/` in order (Supabase: SQL Editor). Each one is safe to run twice.
@@ -161,6 +171,14 @@ All endpoints use the `/api/v1` prefix.
 | POST | `/resend-verification` | Request a new verification code | No |
 | POST | `/login` | Sign in and receive a JWT | No |
 | GET | `/me` | Get current user information | Bearer token |
+| GET | `/rooms` | List rooms (students: Active only) | Bearer token |
+| GET | `/rooms/{roomId}` | Room details | Bearer token |
+| GET | `/rooms/{roomId}/availability?date=` | Hourly slots for a date | Bearer token |
+| POST | `/bookings` | Request a booking (Pending) | Student |
+| GET | `/bookings` | List own bookings (admins: all) | Bearer token |
+| GET | `/bookings/{bookingId}` | One booking | Owner or Admin |
+| GET | `/bookings/{bookingId}/history` | Booking status history | Owner or Admin |
+| PUT | `/bookings/{bookingId}/cancel` | Cancel (students: 1-hour cutoff; admins: reason required) | Owner or Admin |
 
 Student registration requires an `@khi.iba.edu.pk` email address and a five-digit ERP. Verification codes expire after 15 minutes. Access tokens expire after one hour. Email verification checks mailbox access; it is not official IBA single sign-on or enrollment verification.
 
@@ -175,6 +193,8 @@ Run these from `backend/`:
 | `npm test` | Run unit tests; integration tests also run when `TEST_DATABASE_URL` is set |
 | `npm run check:db` | Check the database connection |
 | `npm run create-admin` | Create an admin, or reset an admin's password |
+| `npm run seed-rooms` | Add or reset Breakout Rooms 1-3 from the test plan |
+| `npm run jobs:run` | Expire stale Pending requests and complete finished bookings once |
 
 `TEST_DATABASE_URL` must point to a throwaway database loaded with `sql/schema.sql`. The integration tests empty the tables, so never point it at Supabase.
 
