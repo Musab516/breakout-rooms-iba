@@ -1,0 +1,10 @@
+const router = require('express').Router();
+const ctrl = require('../controllers/bookingsController');
+const { authenticate, requireRole } = require('../middleware/auth');
+const { handle } = require('../utils/errors');
+router.post('/bookings', authenticate, requireRole('Student'), handle(ctrl.createBooking));
+router.get('/bookings', authenticate, handle(ctrl.listBookings));
+router.get('/bookings/:bookingId', authenticate, handle(ctrl.getBooking));
+router.get('/bookings/:bookingId/history', authenticate, handle(ctrl.getHistory));
+router.put('/bookings/:bookingId/cancel', authenticate, handle(ctrl.cancelBooking));
+module.exports = router;
