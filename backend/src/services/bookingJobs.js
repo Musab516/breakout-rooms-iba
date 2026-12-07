@@ -67,4 +67,18 @@ function startBookingJobs(intervalMs = FIFTEEN_MINUTES) {
   return timer;
 }
 
-module.exports = { runBookingTransitions, startBookingJobs, EXPIRED_REASON };
+// Serverless hosts (Vercel) have no long-running timer, so run the job from incoming requests instead,
+// at most once per interval per instance. Approval rechecks the start time, so a late run is harmless.
+let lastRun = 0;
+let running = null;
+async function runJobsIfDue(intervalMs = 5 * 60 * 1000) {
+  const now = clock.now().getTime();
+  if (running || (now >= lastRun && now - lastRun < intervalMs)) return running;
+  lastRun = now;
+  running = runBookingTransitions()
+    .catch(err => console.error('Booking jobs failed:', err.message))
+    .finally(() => { running = null; });
+  return running;
+}
+
+module.exports = { runBookingTransitions, startBookingJobs, runJobsIfDue, EXPIRED_REASON };

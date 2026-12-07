@@ -235,13 +235,17 @@ The remaining development work includes room listings and availability, booking 
 
 ## Deployment
 
-| Part | Host | Notes |
+The live setup is free: Supabase (database), Vercel (API and frontend as two projects from this repo) and Brevo (email).
+
+| Part | Host | Settings |
 | --- | --- | --- |
-| Database | Supabase | Use the **Session pooler** connection string (IPv4). |
-| API | Render (free) | `render.yaml` at the repo root. Free services sleep after ~15 minutes idle, so the first request after that takes up to a minute. |
-| Frontend | Vercel | Root directory `frontend`, framework Vite, env `VITE_API_URL=https://<render-service>.onrender.com/api/v1`. `frontend/vercel.json` sends every route to the app. |
-| Email | Brevo HTTPS API | Render's free plan blocks SMTP ports, so production uses `EMAIL_MODE=brevo` with `BREVO_API_KEY` and a `MAIL_FROM` sender verified in Brevo. |
+| Database | Supabase | Use the **Transaction pooler** connection string (port 6543) for the API on Vercel. |
+| API | Vercel project, root directory `backend` | `backend/api/index.js` serves the Express app; `backend/vercel.json` routes every path to it and runs a daily cron. |
+| Frontend | Vercel project, root directory `frontend` | `VITE_API_URL=https://<api-project>.vercel.app/api/v1`. `frontend/vercel.json` sends every route to the app. |
+| Email | Brevo HTTPS API | `EMAIL_MODE=brevo`, `BREVO_API_KEY`, and a `MAIL_FROM` sender verified in Brevo. Many free hosts block SMTP ports. |
 
-The API refuses to start in production unless `EMAIL_MODE` is `smtp` or `brevo` with its settings present and `FRONTEND_URL` is set (the browser origin allowed by CORS). Set `FRONTEND_URL` to the Vercel URL without a trailing slash.
+API environment variables on Vercel: `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET` and `OTP_PEPPER` (two different random strings of 32+ characters), `FRONTEND_URL` (the frontend URL, no trailing slash), `EMAIL_MODE=brevo`, `BREVO_API_KEY`, `MAIL_FROM`, `TRUST_PROXY=1`, `BOOKING_JOBS=on-request`, `DB_POOL_MAX=3`, `CRON_SECRET` (random string).
 
-The booking expiry job runs at startup and every 15 minutes while the service is awake. Approval rechecks the start time, so a request whose time has passed can never be approved even if the job has not run yet.
+The API refuses to start in production without a real email mode and `FRONTEND_URL`. On Vercel the booking expiry job runs from incoming requests (at most every 5 minutes) plus a daily cron; approval always rechecks the start time, so a request whose time has passed can never be approved. The daily cron also keeps Supabase's free project from pausing.
+
+`render.yaml` is kept for hosting the API on Render instead (a paid Render instance can also use SMTP).
