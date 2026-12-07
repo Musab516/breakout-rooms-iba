@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { IconArrowRight, IconMapPin, IconPlus, IconUsers } from '@tabler/icons-react';
 import StatusBadge from '../components/StatusBadge';
 
 const CAPACITIES = ['', '2', '4', '6', '8', '10', '15', '20'];
@@ -51,15 +52,17 @@ export default function Rooms() {
   return (
     <>
       <div className="page__head page__head--row">
-        <h1>Rooms</h1>
-        {isAdmin && <Link to="/rooms/new" className="btn btn--small">Add room</Link>}
-        <p className="muted">{isAdmin ? 'All breakout rooms.' : 'Pick a room to see free times and request a booking.'}</p>
+        <div>
+          <h1>{isAdmin ? 'Rooms' : 'Find a room'}</h1>
+          <p className="muted">{isAdmin ? 'All breakout rooms. Open one to edit, close or deactivate it.' : 'Book up to 14 days ahead. Requests are reviewed by the admin.'}</p>
+        </div>
+        {isAdmin && <Link to="/rooms/new" className="btn btn--small"><IconPlus size={16} stroke={1.8} />Add room</Link>}
       </div>
 
       <form className="filters" onSubmit={search} role="search">
-        <label className="filters__field">
+        <label className="filters__field filters__field--grow">
           <span>Location</span>
-          <input type="search" placeholder="e.g. Main Campus" value={locationInput}
+          <input type="search" placeholder="Main Campus" value={locationInput}
             onChange={e => setLocationInput(e.target.value)} maxLength={100} />
         </label>
         <label className="filters__field">
@@ -86,11 +89,11 @@ export default function Rooms() {
             </select>
           </label>
         )}
-        <button type="submit" className="btn btn--small">Search</button>
+        <button type="submit" className="btn btn--secondary btn--small">Search</button>
       </form>
 
       {error && <div className="banner banner--error" role="alert">{error}</div>}
-      {loading && <p className="muted" role="status">Loading rooms…</p>}
+      {loading && <p className="loading" role="status">Loading rooms…</p>}
 
       {!loading && !error && rooms.length === 0 && (
         <div className="empty">
@@ -102,12 +105,14 @@ export default function Rooms() {
       <ul className="room-grid">
         {rooms.map(room => (
           <li key={room.id}>
-            <Link to={`/rooms/${room.id}`} className="room-card">
-              <span className="room-card__name">{room.name}</span>
-              <span className="room-card__meta">{room.location}</span>
-              <span className="room-card__meta">Seats {room.capacity}</span>
-              {isAdmin && room.status !== 'Active' && <StatusBadge status={room.status} />}
-              <span className="room-card__cta">{isAdmin ? 'View details' : 'See availability'} →</span>
+            <Link to={`/rooms/${room.id}`} className={`room-card${room.status !== 'Active' ? ' room-card--inactive' : ''}`}>
+              <span className="room-card__top">
+                <span className="room-card__name">{room.name}</span>
+                {isAdmin && <StatusBadge status={room.status} />}
+              </span>
+              <span className="room-card__meta"><IconMapPin size={15} stroke={1.6} aria-hidden="true" />{room.location}</span>
+              <span className="room-card__meta"><IconUsers size={15} stroke={1.6} aria-hidden="true" />{room.capacity} seats</span>
+              <span className="room-card__cta">{isAdmin ? 'View and manage' : 'See availability'}<IconArrowRight size={15} stroke={1.8} aria-hidden="true" /></span>
             </Link>
           </li>
         ))}

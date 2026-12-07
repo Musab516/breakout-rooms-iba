@@ -5,6 +5,7 @@ import StatusBadge from '../components/StatusBadge';
 import BookingTimeline from '../components/BookingTimeline';
 import ReviewActions from '../components/ReviewActions';
 import CancelBooking from '../components/CancelBooking';
+import { IconArrowLeft } from '@tabler/icons-react';
 import { formatDate } from '../time';
 
 // SCRUM-25: one booking with its full history.
@@ -29,13 +30,13 @@ export default function BookingDetail() {
   if (error) {
     return <div className="empty"><p>{error}</p><Link to="/bookings">Back to bookings</Link></div>;
   }
-  if (!booking) return <p className="muted" role="status">Loading booking…</p>;
+  if (!booking) return <p className="loading" role="status">Loading booking…</p>;
 
   const changed = () => setVersion(v => v + 1);
 
   return (
     <>
-      <p className="crumbs"><Link to={isAdmin && booking.status === 'Pending' ? '/admin' : '/bookings'}>← Back</Link></p>
+      <p className="crumbs"><Link to={isAdmin && booking.status === 'Pending' ? '/admin' : '/bookings'}><IconArrowLeft size={14} stroke={1.8} />Back</Link></p>
       <div className="page__head">
         <h1>{booking.room.name} <StatusBadge status={booking.status} /></h1>
         <p className="booking__when">{formatDate(booking.date, { year: 'numeric', weekday: 'long', month: 'long' })} · {booking.startTime}–{booking.endTime}</p>

@@ -9,6 +9,7 @@ import BookingDetail from './pages/BookingDetail';
 import Notifications from './pages/Notifications';
 import AdminQueue from './pages/AdminQueue';
 import AddRoom from './pages/AddRoom';
+import ManageRoom from './pages/ManageRoom';
 import AppShell from './components/AppShell';
 import { GuestOnly, RequireAuth } from './auth/routeGuards';
 
@@ -23,6 +24,7 @@ export default function App() {
       <Route path="/rooms" element={signedIn(<Rooms />)} />
       <Route path="/rooms/new" element={signedIn(<AddRoom />, ['Admin'])} />
       <Route path="/rooms/:roomId" element={signedIn(<RoomDetail />)} />
+      <Route path="/rooms/:roomId/manage" element={signedIn(<ManageRoom />, ['Admin'])} />
       <Route path="/bookings" element={signedIn(<MyBookings />)} />
       <Route path="/bookings/:bookingId" element={signedIn(<BookingDetail />)} />
       <Route path="/notifications" element={signedIn(<Notifications />, ['Student'])} />

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import CancelBooking from '../components/CancelBooking';
+import DateBlock from '../components/DateBlock';
 import { formatDate, karachiInstant, karachiToday } from '../time';
 
 const TABS = ['Upcoming', 'Pending', 'Approved', 'Rejected', 'Cancelled', 'Completed', 'All'];
@@ -15,12 +16,13 @@ function queryFor(tab) {
 function BookingCard({ booking, isAdmin, onCancelled }) {
   return (
     <li className="booking">
+      <DateBlock date={booking.date} />
       <div className="booking__main">
         <div className="booking__title">
           <strong>{booking.room.name}</strong>
           <StatusBadge status={booking.status} />
         </div>
-        <div className="booking__when">{formatDate(booking.date, { year: 'numeric' })} · {booking.startTime}–{booking.endTime}</div>
+        <div className="booking__when">{booking.startTime}–{booking.endTime} · {formatDate(booking.date, { year: 'numeric' })}</div>
         <div className="muted small">
           {booking.room.location} · {booking.attendeeCount} attendee{booking.attendeeCount > 1 ? 's' : ''}
           {isAdmin && <> · {booking.student.name} ({booking.student.erp})</>}
@@ -30,7 +32,7 @@ function BookingCard({ booking, isAdmin, onCancelled }) {
         {booking.status === 'Pending' && !isAdmin && <div className="muted small">Waiting for admin review. The time is not reserved yet.</div>}
       </div>
       <div className="booking__actions">
-        <Link to={`/bookings/${booking.id}`} className="link-btn small">Details &amp; history</Link>
+        <Link to={`/bookings/${booking.id}`} className="small">Details and history</Link>
         {['Pending', 'Approved'].includes(booking.status) && <CancelBooking booking={booking} isAdmin={isAdmin} onCancelled={onCancelled} />}
       </div>
     </li>
@@ -85,7 +87,7 @@ export default function MyBookings() {
 
       {notice && <div className="banner banner--success" role="status">{notice}</div>}
       {error && <div className="banner banner--error" role="alert">{error}</div>}
-      {loading && <p className="muted" role="status">Loading bookings…</p>}
+      {loading && <p className="loading" role="status">Loading bookings…</p>}
 
       {!loading && !error && bookings.length === 0 && (
         <div className="empty">

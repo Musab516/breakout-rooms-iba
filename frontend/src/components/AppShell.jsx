@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
-import { useAuth } from '../auth/AuthContext';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { homeFor, useAuth } from '../auth/AuthContext';
+import ThemeToggle from './ThemeToggle';
 
 const POLL_MS = 60 * 1000;
 
@@ -25,8 +26,13 @@ export function refreshCounts() {
   window.dispatchEvent(new Event('br:counts-changed'));
 }
 
+function initials(name = '') {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+}
+
 export default function AppShell({ children }) {
   const { session, signOut } = useAuth();
+  const { pathname } = useLocation();
   const isAdmin = session?.user.role === 'Admin';
   const unread = useCount('/notifications?unreadOnly=true&limit=1', !isAdmin);
   const pending = useCount('/bookings?status=Pending&limit=1', isAdmin);
@@ -35,11 +41,15 @@ export default function AppShell({ children }) {
     <div className="shell">
       <header className="topbar">
         <div className="topbar__inner">
-          <span className="topbar__brand">Breakout Rooms IBA</span>
+          <Link to={homeFor(session?.user.role)} className="brand">
+            <img className="brand__mark" src="/iba-logo.png" alt="" width="30" height="30" />
+            <span className="brand__name">Breakout Rooms</span>
+            {isAdmin && <span className="brand__tag">Admin</span>}
+          </Link>
           <nav className="topbar__nav" aria-label="Main">
             {isAdmin && (
               <NavLink to="/admin" end>
-                Pending queue{pending > 0 && <span className="count" aria-label={`${pending} pending`}>{pending}</span>}
+                Queue{pending > 0 && <span className="count" aria-label={`${pending} pending`}>{pending}</span>}
               </NavLink>
             )}
             <NavLink to="/rooms">Rooms</NavLink>
@@ -51,12 +61,13 @@ export default function AppShell({ children }) {
             )}
           </nav>
           <div className="topbar__user">
-            <span className="topbar__name">{session?.user.name}</span>
+            <ThemeToggle />
+            <span className="avatar" title={session?.user.name} aria-hidden="true">{initials(session?.user.name)}</span>
             <button type="button" className="link-btn" onClick={() => signOut('You have signed out.')}>Sign out</button>
           </div>
         </div>
       </header>
-      <main className="page">{children}</main>
+      <main className="page" key={pathname}>{children}</main>
     </div>
   );
 }

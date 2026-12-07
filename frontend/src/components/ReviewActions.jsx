@@ -25,7 +25,7 @@ export default function ReviewActions({ bookingId, onDone }) {
       <div className="confirm" role="group" aria-label="Reject request">
         <label className="field">
           <span>Reason for the student (optional)</span>
-          <input type="text" maxLength={300} value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. Room needed for an exam" />
+          <input type="text" maxLength={300} value={reason} onChange={e => setReason(e.target.value)} placeholder="Room needed for an exam" />
         </label>
         {error && <div className="field__error" role="alert">{error}</div>}
         <div className="actions">

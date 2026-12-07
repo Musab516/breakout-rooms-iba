@@ -68,7 +68,7 @@ export default function Notifications() {
       </div>
 
       {error && <div className="banner banner--error" role="alert">{error}</div>}
-      {loading && <p className="muted" role="status">Loading notifications…</p>}
+      {loading && <p className="loading" role="status">Loading notifications…</p>}
       {!loading && !error && items.length === 0 && (
         <div className="empty"><p>{unreadOnly ? 'No unread notifications.' : 'No notifications yet.'}</p></div>
       )}

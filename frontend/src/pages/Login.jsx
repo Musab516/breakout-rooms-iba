@@ -1,3 +1,4 @@
+import AuthLayout from '../components/AuthLayout';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Field from '../components/Field';
@@ -61,7 +62,7 @@ export default function Login() {
   }
 
   return (
-    <main className="auth">
+    <AuthLayout>
       <div className="card">
         <h1>Welcome back</h1>
         <p className="card__lead">Sign in with your IBA account.</p>
@@ -96,6 +97,6 @@ export default function Login() {
 
         <p className="note">Only verified IBA student accounts can request rooms.</p>
       </div>
-    </main>
+    </AuthLayout>
   );
 }

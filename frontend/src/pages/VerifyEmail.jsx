@@ -1,3 +1,4 @@
+import AuthLayout from '../components/AuthLayout';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Field from '../components/Field';
@@ -109,7 +110,7 @@ export default function VerifyEmail() {
   }
 
   return (
-    <main className="auth">
+    <AuthLayout>
       <div className="card">
         <h1>Verify your email</h1>
         {editingEmail ? (
@@ -157,6 +158,6 @@ export default function VerifyEmail() {
           </button>
         </div>
       </div>
-    </main>
+    </AuthLayout>
   );
 }
