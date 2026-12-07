@@ -21,8 +21,11 @@ CREATE TABLE IF NOT EXISTS public.email_verification_codes (
   code_hash CHAR(64) NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   consumed_at TIMESTAMPTZ,
+  failed_attempts SMALLINT NOT NULL DEFAULT 0 CHECK (failed_attempts >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE public.email_verification_codes
+  ADD COLUMN IF NOT EXISTS failed_attempts SMALLINT NOT NULL DEFAULT 0 CHECK (failed_attempts >= 0);
 CREATE INDEX IF NOT EXISTS idx_verification_user_created ON public.email_verification_codes(user_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.rooms (
