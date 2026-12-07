@@ -6,7 +6,8 @@ types.setTypeParser(1082, value => value);
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 5,
+  // Keep this low on serverless hosts: every instance opens its own pool.
+  max: Number(process.env.DB_POOL_MAX) || 5,
   idleTimeoutMillis: 10000,
   connectionTimeoutMillis: 10000
 });

@@ -8,6 +8,7 @@ const auth = require('./routes/auth');
 const rooms = require('./routes/rooms');
 const bookings = require('./routes/bookings');
 const notifications = require('./routes/notifications');
+const jobs = require('./routes/jobs');
 const { failure } = require('./utils/api');
 
 const app = express();
@@ -16,7 +17,7 @@ if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PRO
 app.use(helmet());
 app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173', exposedHeaders: ['Retry-After'] }));
 app.use(express.json({ limit: '20kb' }));
-app.use('/api/v1', health);
+app.use('/api/v1', health, jobs);
 // D4: 100 requests/minute per signed-in user, or per IP for public auth routes.
 function rateLimitKey(req) {
   const token = /^Bearer\s+(.+)$/i.exec(req.get('authorization') || '')?.[1];
@@ -33,6 +34,10 @@ const limiter = rateLimit({
   keyGenerator: rateLimitKey,
   handler: (req, res) => failure(res, 429, 'RATE_LIMITED', 'Too many requests. Please wait a minute and try again.')
 });
+if (process.env.BOOKING_JOBS === 'on-request') {
+  const { runJobsIfDue } = require('./services/bookingJobs');
+  app.use('/api/v1', (req, res, next) => { runJobsIfDue().then(() => next(), next); });
+}
 app.use('/api/v1', limiter, auth, rooms, bookings, notifications);
 app.use((req, res) => failure(res, 404, 'NOT_FOUND', 'Endpoint not found.'));
 app.use((err, req, res, next) => {
