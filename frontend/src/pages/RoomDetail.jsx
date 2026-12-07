@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import Field from '../components/Field';
-import { IconArrowLeft, IconClock, IconMapPin, IconUsers } from '@tabler/icons-react';
+import { IconArrowLeft, IconClock, IconMapPin, IconSettings, IconUsers } from '@tabler/icons-react';
 import StatusBadge from '../components/StatusBadge';
 import { BOOKING_WINDOW_DAYS, addDays, formatDate, hourLabel, karachiInstant, karachiToday } from '../time';
 
@@ -143,6 +143,7 @@ export default function RoomDetail() {
             {room.facilities.length > 0 && <div><dt>Facilities</dt><dd>{room.facilities.join(', ')}</dd></div>}
           </dl>
         </div>
+        {!isStudent && <Link to={`/rooms/${room.id}/manage`} className="btn btn--secondary btn--small"><IconSettings size={16} stroke={1.6} />Manage room</Link>}
       </div>
 
       <div className="room-layout">
