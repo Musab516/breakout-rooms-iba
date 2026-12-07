@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import Field from '../components/Field';
 import StatusBadge from '../components/StatusBadge';
@@ -14,6 +14,7 @@ function slotState(slot, date, now) {
 
 export default function RoomDetail() {
   const { roomId } = useParams();
+  const { state: navState } = useLocation();
   const { session, authedRequest } = useAuth();
   const isStudent = session.user.role === 'Student';
   const today = karachiToday();
@@ -130,6 +131,7 @@ export default function RoomDetail() {
   return (
     <>
       <p className="crumbs"><Link to="/rooms">← All rooms</Link></p>
+      {navState?.notice && <div className="banner banner--success" role="status">{navState.notice}</div>}
       <div className="page__head">
         <h1>{room.name} {room.status !== 'Active' && <StatusBadge status={room.status} />}</h1>
         <dl className="facts">

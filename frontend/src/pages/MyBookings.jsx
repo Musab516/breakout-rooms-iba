@@ -2,71 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import StatusBadge from '../components/StatusBadge';
+import CancelBooking from '../components/CancelBooking';
 import { formatDate, karachiInstant, karachiToday } from '../time';
 
 const TABS = ['Upcoming', 'Pending', 'Approved', 'Rejected', 'Cancelled', 'Completed', 'All'];
-const CUTOFF_MS = 60 * 60 * 1000;
-const EVENT_LABELS = {
-  BOOKING_SUBMITTED: 'Request submitted',
-  BOOKING_APPROVED: 'Approved',
-  BOOKING_REJECTED: 'Rejected',
-  BOOKING_CANCELLED: 'Cancelled',
-  BOOKING_COMPLETED: 'Completed'
-};
-
 function queryFor(tab) {
   if (tab === 'Upcoming') return `from=${karachiToday()}&sort=date&order=asc&limit=50`;
   const status = tab === 'All' ? '' : `status=${tab}&`;
   return `${status}sort=date&order=desc&limit=50`;
 }
 
-function History({ bookingId }) {
-  const { authedRequest } = useAuth();
-  const [events, setEvents] = useState(null);
-  useEffect(() => {
-    let active = true;
-    authedRequest(`/bookings/${bookingId}/history`).then(res => { if (active && res.ok) setEvents(res.data); });
-    return () => { active = false; };
-  }, [authedRequest, bookingId]);
-  if (!events) return <p className="muted small">Loading history…</p>;
-  return (
-    <ol className="history">
-      {events.map(e => (
-        <li key={`${e.type}-${e.createdAt}`}>
-          <strong>{EVENT_LABELS[e.type] || e.type}</strong>{' '}
-          <span className="muted">{new Date(e.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Karachi' })}</span>
-          {e.reason && <div className="small">{e.reason}</div>}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 function BookingCard({ booking, isAdmin, onCancelled }) {
-  const { authedRequest } = useAuth();
-  const [confirming, setConfirming] = useState(false);
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
-
-  const startsIn = karachiInstant(booking.date, booking.startTime).getTime() - Date.now();
-  const active = ['Pending', 'Approved'].includes(booking.status);
-  const canCancel = active && (isAdmin ? startsIn > 0 : startsIn >= CUTOFF_MS);
-
-  async function cancel() {
-    setError('');
-    if (isAdmin && !reason.trim()) { setError('Give a reason. The student will see it.'); return; }
-    setBusy(true);
-    const res = await authedRequest(`/bookings/${booking.id}/cancel`, {
-      method: 'PUT',
-      body: reason.trim() ? { reason: reason.trim() } : {}
-    });
-    setBusy(false);
-    if (res.ok) { setConfirming(false); onCancelled(); return; }
-    if (res.status !== 401) setError(res.error.fields?.reason || res.error.message);
-  }
-
   return (
     <li className="booking">
       <div className="booking__main">
@@ -81,38 +27,12 @@ function BookingCard({ booking, isAdmin, onCancelled }) {
         </div>
         <div className="booking__purpose">{booking.purpose}</div>
         {booking.reviewReason && <div className="booking__reason">Reason: {booking.reviewReason}</div>}
-        {booking.status === 'Pending' && <div className="muted small">Waiting for admin review. The time is not reserved yet.</div>}
+        {booking.status === 'Pending' && !isAdmin && <div className="muted small">Waiting for admin review. The time is not reserved yet.</div>}
       </div>
-
       <div className="booking__actions">
-        {canCancel && !confirming && (
-          <button type="button" className="btn btn--secondary btn--small" onClick={() => setConfirming(true)}>Cancel booking</button>
-        )}
-        {active && !canCancel && !isAdmin && startsIn > 0 && (
-          <span className="muted small">Can&apos;t cancel within 1 hour of the start.</span>
-        )}
-        <button type="button" className="link-btn small" onClick={() => setShowHistory(v => !v)} aria-expanded={showHistory}>
-          {showHistory ? 'Hide history' : 'History'}
-        </button>
+        <Link to={`/bookings/${booking.id}`} className="link-btn small">Details &amp; history</Link>
+        {['Pending', 'Approved'].includes(booking.status) && <CancelBooking booking={booking} isAdmin={isAdmin} onCancelled={onCancelled} />}
       </div>
-
-      {confirming && (
-        <div className="confirm" role="group" aria-label="Confirm cancellation">
-          <p>Cancel this booking? This can&apos;t be undone.</p>
-          {isAdmin && (
-            <label className="field">
-              <span>Reason for the student</span>
-              <input type="text" maxLength={300} value={reason} onChange={e => setReason(e.target.value)} />
-            </label>
-          )}
-          {error && <div className="field__error" role="alert">{error}</div>}
-          <div className="actions">
-            <button type="button" className="btn btn--danger btn--small" disabled={busy} onClick={cancel}>{busy ? 'Cancelling…' : 'Yes, cancel it'}</button>
-            <button type="button" className="btn btn--secondary btn--small" disabled={busy} onClick={() => { setConfirming(false); setError(''); }}>Keep it</button>
-          </div>
-        </div>
-      )}
-      {showHistory && <History bookingId={booking.id} />}
     </li>
   );
 }
