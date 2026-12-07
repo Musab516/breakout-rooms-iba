@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import Field from '../components/Field';
+import { IconArrowLeft, IconClock, IconMapPin, IconUsers } from '@tabler/icons-react';
 import StatusBadge from '../components/StatusBadge';
 import { BOOKING_WINDOW_DAYS, addDays, formatDate, hourLabel, karachiInstant, karachiToday } from '../time';
 
@@ -123,117 +124,140 @@ export default function RoomDetail() {
       </div>
     );
   }
-  if (!room) return <p className="muted" role="status">Loading room…</p>;
+  if (!room) return <p className="loading" role="status">Loading room…</p>;
 
   const selected = start !== null ? { from: slots[start].start, to: slots[start + hours - 1].end } : null;
   const inRange = i => start !== null && i >= start && i < start + hours;
 
   return (
     <>
-      <p className="crumbs"><Link to="/rooms">← All rooms</Link></p>
+      <p className="crumbs"><Link to="/rooms"><IconArrowLeft size={14} stroke={1.8} />All rooms</Link></p>
       {navState?.notice && <div className="banner banner--success" role="status">{navState.notice}</div>}
-      <div className="page__head">
-        <h1>{room.name} {room.status !== 'Active' && <StatusBadge status={room.status} />}</h1>
-        <dl className="facts">
-          <div><dt>Location</dt><dd>{room.location}</dd></div>
-          <div><dt>Seats</dt><dd>{room.capacity}</dd></div>
-          <div><dt>Open</dt><dd>{room.bookableHours.start}–{room.bookableHours.end}</dd></div>
-          {room.facilities.length > 0 && <div><dt>Facilities</dt><dd>{room.facilities.join(', ')}</dd></div>}
-        </dl>
+      <div className="page__head page__head--row">
+        <div>
+          <h1>{room.name} {room.status !== 'Active' && <StatusBadge status={room.status} />}</h1>
+          <dl className="facts">
+            <div><dt aria-label="Location"><IconMapPin size={16} stroke={1.6} /></dt><dd>{room.location}</dd></div>
+            <div><dt aria-label="Seats"><IconUsers size={16} stroke={1.6} /></dt><dd>{room.capacity} seats</dd></div>
+            <div><dt aria-label="Open"><IconClock size={16} stroke={1.6} /></dt><dd>{room.bookableHours.start}–{room.bookableHours.end}</dd></div>
+            {room.facilities.length > 0 && <div><dt>Facilities</dt><dd>{room.facilities.join(', ')}</dd></div>}
+          </dl>
+        </div>
       </div>
 
-      {room.blocks && room.blocks.length > 0 && (
-        <section className="panel">
-          <h2>Upcoming closures</h2>
-          <ul className="plain-list">
-            {room.blocks.map(b => <li key={b.id}>{formatDate(b.date)}, {b.startTime}–{b.endTime}{b.reason ? ` · ${b.reason}` : ''}</li>)}
+      <div className="room-layout">
+        <section className="panel" aria-label="Availability">
+          <div className="date-strip" role="tablist" aria-label="Choose a date">
+            {dates.map(d => (
+              <button key={d} type="button" role="tab" aria-selected={d === date}
+                className={`date-chip${d === date ? ' date-chip--active' : ''}`} onClick={() => { setBanner(null); setDate(d); }}>
+                <span className="date-chip__day">{d === today ? 'Today' : formatDate(d, { day: undefined, month: undefined })}</span>
+                <span className="date-chip__date">{formatDate(d, { weekday: undefined })}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="slots-head">
+            <span>{formatDate(date, { weekday: 'long', month: 'long' })}</span>
+            {isStudent && <span>Pick a free start time</span>}
+          </div>
+
+          {slotsError && <div className="banner banner--error" role="alert">{slotsError}</div>}
+          {slots === null && (
+            <div className="slots" aria-hidden="true">
+              {Array.from({ length: 8 }, (_, i) => <span key={i} className="slot slot--skeleton" />)}
+            </div>
+          )}
+          {slots === null && <span className="sr-only" role="status">Loading times…</span>}
+          {slots && slots.length === 0 && !slotsError && <p className="muted">No bookable hours on this date.</p>}
+          {slots && slots.length > 0 && (
+            <div className="slots" key={date}>
+              {slots.map((slot, i) => {
+                const state = states[i];
+                const free = state === 'Available' && isStudent;
+                return (
+                  <button key={slot.start} type="button"
+                    className={`slot slot--${state.toLowerCase()}${inRange(i) ? ' slot--selected' : ''}`}
+                    disabled={!free} aria-pressed={inRange(i)} onClick={() => pick(i)}
+                    aria-label={`${slot.start} to ${slot.end}, ${state === 'Blocked' ? 'Closed' : state}${slot.pendingRequests ? `, ${slot.pendingRequests} pending` : ''}`}>
+                    <span className="slot__time">{hourLabel(slot.start)}</span>
+                    <span className="slot__state">{state === 'Blocked' ? 'Closed' : state === 'Available' ? 'Free' : state}</span>
+                    {slot.pendingRequests > 0 && state === 'Available' && <span className="slot__pending">{slot.pendingRequests} pending</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <ul className="legend" aria-label="Legend">
+            <li><span className="swatch swatch--available" />Free</li>
+            {isStudent && <li><span className="swatch swatch--selected" />Your pick</li>}
+            <li><span className="swatch swatch--booked" />Booked</li>
+            <li><span className="swatch swatch--blocked" />Closed</li>
           </ul>
         </section>
-      )}
 
-      <section className="panel">
-        <h2>Availability</h2>
-        <div className="date-strip" role="tablist" aria-label="Choose a date">
-          {dates.map(d => (
-            <button key={d} type="button" role="tab" aria-selected={d === date}
-              className={`date-chip${d === date ? ' date-chip--active' : ''}`} onClick={() => { setBanner(null); setDate(d); }}>
-              <span className="date-chip__day">{d === today ? 'Today' : formatDate(d, { day: undefined, month: undefined })}</span>
-              <span className="date-chip__date">{formatDate(d, { weekday: undefined })}</span>
-            </button>
-          ))}
-        </div>
-
-        <ul className="legend" aria-label="Legend">
-          <li><span className="swatch swatch--available" />Available</li>
-          <li><span className="swatch swatch--booked" />Booked</li>
-          <li><span className="swatch swatch--blocked" />Closed</li>
-          <li><span className="swatch swatch--past" />Past</li>
-        </ul>
-
-        {slotsError && <div className="banner banner--error" role="alert">{slotsError}</div>}
-        {slots === null && <p className="muted" role="status">Loading times…</p>}
-        {slots && slots.length === 0 && !slotsError && <p className="muted">No bookable hours on this date.</p>}
-        {slots && slots.length > 0 && (
-          <div className="slots">
-            {slots.map((slot, i) => {
-              const state = states[i];
-              const free = state === 'Available' && isStudent;
-              return (
-                <button key={slot.start} type="button"
-                  className={`slot slot--${state.toLowerCase()}${inRange(i) ? ' slot--selected' : ''}`}
-                  disabled={!free} aria-pressed={inRange(i)} onClick={() => pick(i)}
-                  aria-label={`${slot.start} to ${slot.end}, ${state === 'Blocked' ? 'Closed' : state}${slot.pendingRequests ? `, ${slot.pendingRequests} pending` : ''}`}>
-                  <span className="slot__time">{hourLabel(slot.start)}</span>
-                  <span className="slot__state">{state === 'Blocked' ? 'Closed' : state}</span>
-                  {slot.pendingRequests > 0 && state === 'Available' && <span className="slot__pending">{slot.pendingRequests} pending</span>}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {isStudent && slots && slots.length > 0 && start === null && !banner && (
-          <p className="muted small">Choose a free start time to request this room. Pending requests don&apos;t block a time; only approved bookings do.</p>
-        )}
-      </section>
-
-      {banner && (
-        <div className={`banner banner--${banner.type}`} role={banner.type === 'error' ? 'alert' : 'status'}>
-          {banner.text}{banner.link && <> <Link to="/bookings">View my bookings</Link></>}
-        </div>
-      )}
-
-      {!isStudent && <p className="note">Admins can view availability but cannot request bookings.</p>}
-
-      {isStudent && selected && (
-        <form className="panel booking-form" onSubmit={submit} noValidate>
-          <h2>Request {formatDate(date)}, {selected.from}–{selected.to}</h2>
-          <div className="field">
-            <label htmlFor="bk-hours">Duration</label>
-            <select id="bk-hours" value={hours} onChange={e => setHours(Number(e.target.value))}>
-              {Array.from({ length: maxHours }, (_, i) => i + 1).map(h => (
-                <option key={h} value={h}>{h} hour{h > 1 ? 's' : ''} (until {slots[start + h - 1].end})</option>
-              ))}
-            </select>
-            {maxHours < MAX_HOURS && <div className="field__hint">Longer bookings aren&apos;t possible from this start time.</div>}
-          </div>
-          <Field id="bk-attendees" label={`Attendees (max ${room.capacity})`} error={errors.attendeeCount}>
-            {props => (
-              <input {...props} type="number" inputMode="numeric" min={1} max={room.capacity}
-                value={attendees} onChange={e => { setAttendees(e.target.value); setErrors(x => ({ ...x, attendeeCount: undefined })); }} />
-            )}
-          </Field>
-          <Field id="bk-purpose" label="Purpose" error={errors.purpose} hint={`${purpose.trim().length}/200`}>
-            {props => (
-              <textarea {...props} rows={3} maxLength={200} placeholder="e.g. Group project meeting"
-                value={purpose} onChange={e => { setPurpose(e.target.value); setErrors(x => ({ ...x, purpose: undefined })); }} />
-            )}
-          </Field>
-          <div className="actions">
-            <button type="submit" className="btn" disabled={submitting}>{submitting ? 'Sending…' : 'Send request'}</button>
-            <button type="button" className="btn btn--secondary" onClick={() => setStart(null)}>Cancel</button>
-          </div>
-        </form>
-      )}
+        <aside className="panel request">
+          {isStudent ? (
+            <form onSubmit={submit} noValidate>
+              <h2>Your request</h2>
+              {banner && (
+                <div className={`banner banner--${banner.type}`} role={banner.type === 'error' ? 'alert' : 'status'}>
+                  <span>{banner.text}{banner.link && <> <Link to="/bookings">View my bookings</Link></>}</span>
+                </div>
+              )}
+              {!selected && !banner && (
+                <p className="muted small request__summary">Choose a free start time on the left. Pending requests don&apos;t block a time; only approved bookings do.</p>
+              )}
+              {selected && (
+                <>
+                  <div className="request__summary" key={`${date}-${start}-${hours}`}>
+                    <div className="request__time">{selected.from} – {selected.to}</div>
+                    <div className="muted small">{formatDate(date, { weekday: 'long', month: 'long' })} · {hours} hour{hours > 1 ? 's' : ''}</div>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="bk-hours">Duration</label>
+                    <select id="bk-hours" value={hours} onChange={e => setHours(Number(e.target.value))}>
+                      {Array.from({ length: maxHours }, (_, i) => i + 1).map(h => (
+                        <option key={h} value={h}>{h} hour{h > 1 ? 's' : ''} (until {slots[start + h - 1].end})</option>
+                      ))}
+                    </select>
+                    {maxHours < MAX_HOURS && <div className="field__hint">Longer bookings aren&apos;t possible from this start time.</div>}
+                  </div>
+                  <Field id="bk-attendees" label={`Attendees (max ${room.capacity})`} error={errors.attendeeCount}>
+                    {props => (
+                      <input {...props} type="number" inputMode="numeric" min={1} max={room.capacity}
+                        value={attendees} onChange={e => { setAttendees(e.target.value); setErrors(x => ({ ...x, attendeeCount: undefined })); }} />
+                    )}
+                  </Field>
+                  <Field id="bk-purpose" label="Purpose" error={errors.purpose} hint={`${purpose.trim().length}/200`}>
+                    {props => (
+                      <textarea {...props} rows={3} maxLength={200} placeholder="Group project meeting"
+                        value={purpose} onChange={e => { setPurpose(e.target.value); setErrors(x => ({ ...x, purpose: undefined })); }} />
+                    )}
+                  </Field>
+                  <button type="submit" className="btn" disabled={submitting}>{submitting ? 'Sending…' : 'Request booking'}</button>
+                  <p className="muted small" style={{ textAlign: 'center', margin: '10px 0 0' }}>You&apos;ll get an email when it&apos;s reviewed.</p>
+                </>
+              )}
+            </form>
+          ) : (
+            <>
+              <h2>Closures</h2>
+              {room.blocks && room.blocks.length > 0 ? (
+                <ol className="timeline">
+                  {room.blocks.map(b => (
+                    <li key={b.id} className="timeline__item">
+                      <div className="timeline__head"><strong>{formatDate(b.date)}, {b.startTime}–{b.endTime}</strong>{b.reason && <span className="muted small">{b.reason}</span>}</div>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className="muted small">No upcoming closures.</p>}
+              <p className="note">Admins can view availability but can&apos;t request bookings.</p>
+            </>
+          )}
+        </aside>
+      </div>
     </>
   );
 }

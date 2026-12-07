@@ -1,3 +1,4 @@
+import AuthLayout from '../components/AuthLayout';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Field from '../components/Field';
@@ -62,7 +63,7 @@ export default function Register() {
   }
 
   return (
-    <main className="auth">
+    <AuthLayout>
       <div className="card">
         <h1>Create your account</h1>
         <p className="card__lead">Register with your IBA email to request breakout rooms.</p>
@@ -112,6 +113,6 @@ export default function Register() {
 
         <p className="card__foot">Already registered? <Link to="/login">Sign in</Link></p>
       </div>
-    </main>
+    </AuthLayout>
   );
 }

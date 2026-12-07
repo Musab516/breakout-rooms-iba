@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { IconArrowLeft } from '@tabler/icons-react';
 import Field from '../components/Field';
 
 const HOURS = Array.from({ length: 18 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`);
@@ -45,15 +46,15 @@ export default function AddRoom() {
 
   return (
     <>
-      <p className="crumbs"><Link to="/rooms">← All rooms</Link></p>
-      <div className="page__head"><h1>Add a room</h1></div>
+      <p className="crumbs"><Link to="/rooms"><IconArrowLeft size={14} stroke={1.8} />All rooms</Link></p>
+      <div className="page__head"><h1>Add a room</h1><p className="muted">Students see it as soon as it&apos;s Active.</p></div>
       {banner && <div className="banner banner--error" role="alert">{banner}</div>}
       <form className="panel booking-form" onSubmit={submit} noValidate>
         <Field id="room-name" label="Name" error={errors.name}>
-          {props => <input {...props} type="text" maxLength={100} placeholder="e.g. Breakout Room 4" value={v.name} onChange={e => set('name', e.target.value)} />}
+          {props => <input {...props} type="text" maxLength={100} placeholder="Breakout Room 4" value={v.name} onChange={e => set('name', e.target.value)} />}
         </Field>
         <Field id="room-location" label="Location" error={errors.location}>
-          {props => <input {...props} type="text" maxLength={100} placeholder="e.g. Main Campus, Library Level 2" value={v.location} onChange={e => set('location', e.target.value)} />}
+          {props => <input {...props} type="text" maxLength={100} placeholder="Main Campus, Library level 2" value={v.location} onChange={e => set('location', e.target.value)} />}
         </Field>
         <Field id="room-capacity" label="Seats (1-50)" error={errors.capacity}>
           {props => <input {...props} type="number" min={1} max={50} inputMode="numeric" value={v.capacity} onChange={e => set('capacity', e.target.value)} />}
@@ -66,7 +67,7 @@ export default function AddRoom() {
           </div>
           {errors.bookableHours && <div className="field__error" role="alert">{errors.bookableHours}</div>}
         </div>
-        <Field id="room-facilities" label="Facilities (optional)" hint="Separate with commas, e.g. Whiteboard, Screen" error={errors.facilities}>
+        <Field id="room-facilities" label="Facilities (optional)" hint="Separate with commas: Whiteboard, Screen" error={errors.facilities}>
           {props => <input {...props} type="text" value={v.facilities} onChange={e => set('facilities', e.target.value)} />}
         </Field>
         <Field id="room-status" label="Status" hint="Inactive rooms are hidden from students." error={errors.status}>
