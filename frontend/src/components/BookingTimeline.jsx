@@ -30,7 +30,7 @@ export default function BookingTimeline({ bookingId, studentId, refreshKey }) {
   }, [authedRequest, bookingId, refreshKey]);
 
   if (error) return <div className="banner banner--error" role="alert">{error}</div>;
-  if (!events) return <p className="muted small" role="status">Loading history…</p>;
+  if (!events) return <p className="loading small" role="status">Loading history…</p>;
   if (!events.length) return <p className="muted small">No history recorded.</p>;
 
   const who = e => {

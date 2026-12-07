@@ -182,6 +182,10 @@ All endpoints use the `/api/v1` prefix.
 | PUT | `/bookings/{bookingId}/approve` | Approve after rechecking every rule | Admin |
 | PUT | `/bookings/{bookingId}/reject` | Reject, optional reason | Admin |
 | POST | `/rooms` | Add a room | Admin |
+| PUT | `/rooms/{roomId}` | Edit name, location, capacity; `status: Active` reactivates | Admin |
+| PUT | `/rooms/{roomId}/deactivate` | Hide a room from students (bookings kept) | Admin |
+| PUT | `/rooms/{roomId}/availability` | Set hours and the full list of future closures | Admin |
+| GET | `/rooms/{roomId}/changes` | Who changed the room, what and when | Admin |
 | GET | `/notifications` | Own notifications, newest first (`unreadOnly`) | Bearer token |
 | PUT | `/notifications/{notificationId}/read` | Mark one read | Owner |
 

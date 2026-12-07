@@ -125,3 +125,13 @@ ALTER TABLE public.room_blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bookings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.booking_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS public.room_changes (
+  id TEXT PRIMARY KEY,
+  room_id TEXT NOT NULL REFERENCES public.rooms(id),
+  changed_by TEXT NOT NULL REFERENCES public.users(id),
+  action TEXT NOT NULL CHECK (action IN ('EDITED','DEACTIVATED','REACTIVATED','AVAILABILITY_UPDATED')),
+  changes JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_room_changes_room_created ON public.room_changes(room_id, created_at DESC);
+ALTER TABLE public.room_changes ENABLE ROW LEVEL SECURITY;

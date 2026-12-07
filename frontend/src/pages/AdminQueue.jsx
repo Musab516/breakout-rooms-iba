@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import ReviewActions from '../components/ReviewActions';
+import DateBlock from '../components/DateBlock';
 import { formatDate, karachiToday } from '../time';
 
 function overlaps(a, b) {
@@ -37,13 +38,13 @@ export default function AdminQueue() {
   return (
     <>
       <div className="page__head">
-        <h1>Pending queue</h1>
+        <h1>Pending requests</h1>
         <p className="muted">Approving rechecks the room, hours, capacity, closures and clashes at that moment. Pending requests not reviewed before they start are rejected automatically.</p>
       </div>
 
       {notice && <div className="banner banner--success" role="status">{notice}</div>}
       {error && <div className="banner banner--error" role="alert">{error}</div>}
-      {loading && <p className="muted" role="status">Loading requests…</p>}
+      {loading && <p className="loading" role="status">Loading requests…</p>}
       {!loading && !error && items.length === 0 && <div className="empty"><p>No pending requests. You&apos;re all caught up.</p></div>}
       {total > items.length && <p className="muted small">Showing the {items.length} soonest of {total} requests.</p>}
 
@@ -52,10 +53,11 @@ export default function AdminQueue() {
           const clashes = items.filter(o => overlaps(b, o)).length;
           return (
             <li key={b.id} className="booking">
+              <DateBlock date={b.date} />
               <div className="booking__main">
                 <div className="booking__title">
                   <strong>{b.room.name}</strong>
-                  <span className="booking__when">{formatDate(b.date)} · {b.startTime}–{b.endTime}</span>
+                  <span className="booking__when">{b.startTime}–{b.endTime}</span>
                 </div>
                 <div>{b.student.name} <span className="muted">({b.student.erp})</span> · {b.attendeeCount} attendee{b.attendeeCount > 1 ? 's' : ''}</div>
                 <div className="booking__purpose">{b.purpose}</div>
