@@ -7,6 +7,7 @@ const health = require('./routes/health');
 const auth = require('./routes/auth');
 const rooms = require('./routes/rooms');
 const bookings = require('./routes/bookings');
+const notifications = require('./routes/notifications');
 const { failure } = require('./utils/api');
 
 const app = express();
@@ -32,7 +33,7 @@ const limiter = rateLimit({
   keyGenerator: rateLimitKey,
   handler: (req, res) => failure(res, 429, 'RATE_LIMITED', 'Too many requests. Please wait a minute and try again.')
 });
-app.use('/api/v1', limiter, auth, rooms, bookings);
+app.use('/api/v1', limiter, auth, rooms, bookings, notifications);
 app.use((req, res) => failure(res, 404, 'NOT_FOUND', 'Endpoint not found.'));
 app.use((err, req, res, next) => {
   if (err?.type === 'entity.parse.failed') return failure(res, 400, 'VALIDATION_ERROR', 'Malformed JSON.');
