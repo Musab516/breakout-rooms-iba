@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 
 export default function Home({ title, next }) {
-  const { session, signOut, authedRequest } = useAuth();
+  const { session, authedRequest } = useAuth();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState('');
 
@@ -19,8 +19,7 @@ export default function Home({ title, next }) {
   const user = profile || session?.user;
 
   return (
-    <main className="auth">
-      <div className="card">
+    <div className="card card--inline">
         <h1>{title}</h1>
         {error && <div className="banner banner--error" role="alert">{error}</div>}
         {user && <p className="card__lead">Signed in as <strong>{user.name}</strong> ({user.role}).</p>}
@@ -32,8 +31,6 @@ export default function Home({ title, next }) {
           </dl>
         )}
         <p className="card__lead">{next}</p>
-        <button type="button" className="btn btn--secondary" onClick={() => signOut('You have signed out.')}>Sign out</button>
-      </div>
-    </main>
+    </div>
   );
 }

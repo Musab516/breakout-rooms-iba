@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { useIntegrationServer } = require('./helpers/integration');
 
-const ctx = useIntegrationServer();
+const ctx = useIntegrationServer({ rateLimit: 100 });
 const { skip } = ctx;
 
 // The limiter keeps its counters in memory for this test process, so the order of these tests matters.

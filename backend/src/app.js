@@ -5,6 +5,8 @@ const { rateLimit } = require('express-rate-limit');
 const jwt = require('jsonwebtoken');
 const health = require('./routes/health');
 const auth = require('./routes/auth');
+const rooms = require('./routes/rooms');
+const bookings = require('./routes/bookings');
 const { failure } = require('./utils/api');
 
 const app = express();
@@ -24,13 +26,13 @@ function rateLimitKey(req) {
 }
 const limiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 100,
+  limit: Number(process.env.RATE_LIMIT_PER_MINUTE) || 100,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   keyGenerator: rateLimitKey,
   handler: (req, res) => failure(res, 429, 'RATE_LIMITED', 'Too many requests. Please wait a minute and try again.')
 });
-app.use('/api/v1', limiter, auth);
+app.use('/api/v1', limiter, auth, rooms, bookings);
 app.use((req, res) => failure(res, 404, 'NOT_FOUND', 'Endpoint not found.'));
 app.use((err, req, res, next) => {
   if (err?.type === 'entity.parse.failed') return failure(res, 400, 'VALIDATION_ERROR', 'Malformed JSON.');
