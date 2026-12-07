@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs');
 const DB = process.env.TEST_DATABASE_URL;
 const skip = DB ? false : 'TEST_DATABASE_URL not set (use a disposable database, never the shared Supabase one)';
 
-const TABLES = 'users, email_verification_codes, rooms, room_blocks, bookings, booking_events, notifications';
+const TABLES = 'users, email_verification_codes, rooms, room_blocks, room_changes, bookings, booking_events, notifications';
 
 function useIntegrationServer({ rateLimit } = {}) {
   const ctx = { skip, sent: [], bookingEmails: [], emailShouldFail: false };
