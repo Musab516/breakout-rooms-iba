@@ -232,3 +232,16 @@ Before pushing, check `git status` to ensure `.env`, credentials, and `node_modu
 ## Planned work
 
 The remaining development work includes room listings and availability, booking requests and cancellations, booking status notifications, and the administrator dashboard. Features will be implemented according to the agreed sprint plan.
+
+## Deployment
+
+| Part | Host | Notes |
+| --- | --- | --- |
+| Database | Supabase | Use the **Session pooler** connection string (IPv4). |
+| API | Render (free) | `render.yaml` at the repo root. Free services sleep after ~15 minutes idle, so the first request after that takes up to a minute. |
+| Frontend | Vercel | Root directory `frontend`, framework Vite, env `VITE_API_URL=https://<render-service>.onrender.com/api/v1`. `frontend/vercel.json` sends every route to the app. |
+| Email | Brevo HTTPS API | Render's free plan blocks SMTP ports, so production uses `EMAIL_MODE=brevo` with `BREVO_API_KEY` and a `MAIL_FROM` sender verified in Brevo. |
+
+The API refuses to start in production unless `EMAIL_MODE` is `smtp` or `brevo` with its settings present and `FRONTEND_URL` is set (the browser origin allowed by CORS). Set `FRONTEND_URL` to the Vercel URL without a trailing slash.
+
+The booking expiry job runs at startup and every 15 minutes while the service is awake. Approval rechecks the start time, so a request whose time has passed can never be approved even if the job has not run yet.
