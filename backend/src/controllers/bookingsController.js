@@ -25,6 +25,35 @@ const SELECT_WITH_NAMES = `
   SELECT b.*, u.name AS student_name, u.erp AS student_erp, r.name AS room_name, r.location AS room_location
   FROM bookings b JOIN users u ON u.id = b.student_id JOIN rooms r ON r.id = b.room_id`;
 
+// Booking rule checks shared by submission (D4 9.1) and approval (D4 10.1); each throws the D4 error.
+function assertActive(room) {
+  if (room.status !== 'Active') throw new ApiError(422, 'ROOM_INACTIVE', 'This room is not available for booking.');
+}
+function assertFuture(startAt, now) {
+  if (startAt <= now) throw new ApiError(422, 'PAST_DATE', 'Start time must be in the future.');
+}
+function assertWithinHours(room, start, end) {
+  if (toMinutes(start) < toMinutes(room.bookable_start) || toMinutes(end) > toMinutes(room.bookable_end)) {
+    throw new ApiError(422, 'OUTSIDE_BOOKABLE_HOURS', `This room can be booked between ${hhmm(room.bookable_start)} and ${hhmm(room.bookable_end)}.`);
+  }
+}
+function assertCapacity(room, attendeeCount) {
+  if (attendeeCount > room.capacity) throw new ApiError(422, 'CAPACITY_EXCEEDED', `This room holds at most ${room.capacity} people.`);
+}
+const OVERLAP = 'room_id=$1 AND date=$2 AND start_time < $4 AND end_time > $3';
+async function assertNotBlocked(client, roomId, date, start, end) {
+  if ((await client.query(`SELECT 1 FROM room_blocks WHERE ${OVERLAP} LIMIT 1`, [roomId, date, start, end])).rows.length) {
+    throw new ApiError(422, 'ROOM_BLOCKED', 'The room is closed for part of this time.');
+  }
+}
+async function assertNoApprovedOverlap(client, roomId, date, start, end, excludeId = null) {
+  const { rows } = await client.query(
+    `SELECT 1 FROM bookings WHERE ${OVERLAP} AND status='Approved' AND id IS DISTINCT FROM $5 LIMIT 1`,
+    [roomId, date, start, end, excludeId]
+  );
+  if (rows.length) throw new ApiError(409, 'BOOKING_CONFLICT', 'An approved booking already uses this time.');
+}
+
 function parseCreate(body = {}) {
   const fields = {};
   const { roomId, date, startTime, endTime } = body;
@@ -49,27 +78,17 @@ async function createBooking(req, res) {
   const result = await transaction(async client => {
     const room = (await client.query('SELECT * FROM rooms WHERE id=$1 FOR UPDATE', [input.roomId])).rows[0];
     if (!room) throw new ApiError(404, 'ROOM_NOT_FOUND', 'Room not found.');
-    if (room.status !== 'Active') throw new ApiError(422, 'ROOM_INACTIVE', 'This room is not available for booking.');
 
+    assertActive(room);
     const startAt = karachiInstant(input.date, input.startTime);
-    if (startAt <= now) throw new ApiError(422, 'PAST_DATE', 'Start time must be in the future.');
+    assertFuture(startAt, now);
     if (startAt.getTime() - now.getTime() > BOOKING_WINDOW_DAYS * DAY_MS) {
       throw new ApiError(422, 'BOOKING_WINDOW_EXCEEDED', `Bookings can be made at most ${BOOKING_WINDOW_DAYS} days ahead.`);
     }
-    if (toMinutes(input.startTime) < toMinutes(room.bookable_start) || toMinutes(input.endTime) > toMinutes(room.bookable_end)) {
-      throw new ApiError(422, 'OUTSIDE_BOOKABLE_HOURS', `This room can be booked between ${hhmm(room.bookable_start)} and ${hhmm(room.bookable_end)}.`);
-    }
-    if (input.attendeeCount > room.capacity) {
-      throw new ApiError(422, 'CAPACITY_EXCEEDED', `This room holds at most ${room.capacity} people.`);
-    }
-    const overlap = 'room_id=$1 AND date=$2 AND start_time < $4 AND end_time > $3';
-    const params = [room.id, input.date, input.startTime, input.endTime];
-    if ((await client.query(`SELECT 1 FROM room_blocks WHERE ${overlap} LIMIT 1`, params)).rows.length) {
-      throw new ApiError(422, 'ROOM_BLOCKED', 'The room is closed for part of this time.');
-    }
-    if ((await client.query(`SELECT 1 FROM bookings WHERE ${overlap} AND status='Approved' LIMIT 1`, params)).rows.length) {
-      throw new ApiError(409, 'BOOKING_CONFLICT', 'An approved booking already uses this time.');
-    }
+    assertWithinHours(room, input.startTime, input.endTime);
+    assertCapacity(room, input.attendeeCount);
+    await assertNotBlocked(client, room.id, input.date, input.startTime, input.endTime);
+    await assertNoApprovedOverlap(client, room.id, input.date, input.startTime, input.endTime);
 
     const booking = (await client.query(
       `INSERT INTO bookings (id, student_id, room_id, date, start_time, end_time, purpose, attendee_count, status)
@@ -193,13 +212,78 @@ async function cancelBooking(req, res) {
     return { updated, message };
   });
 
-  const owner = (await query('SELECT email FROM users WHERE id=$1', [result.updated.student_id])).rows[0];
-  await sendEmailsAfterCommit([{ to: owner.email, type: 'BOOKING_CANCELLED', message: result.message }]);
-  const u = result.updated;
-  res.json({
-    success: true,
-    data: { id: u.id, status: u.status, reviewReason: u.review_reason, reviewedBy: u.reviewed_by, reviewedAt: toKarachiIso(u.reviewed_at) }
-  });
+  await notifyOwner(result.updated.student_id, 'BOOKING_CANCELLED', result.message);
+  res.json({ success: true, data: reviewResult(result.updated) });
 }
 
-module.exports = { createBooking, listBookings, getBooking, getHistory, cancelBooking, bookingModel };
+function reviewResult(b) {
+  return { id: b.id, status: b.status, reviewedBy: b.reviewed_by, reviewedAt: toKarachiIso(b.reviewed_at), reviewReason: b.review_reason };
+}
+
+async function notifyOwner(studentId, type, message) {
+  const owner = (await query('SELECT email FROM users WHERE id=$1', [studentId])).rows[0];
+  await sendEmailsAfterCommit([{ to: owner.email, type, message }]);
+}
+
+// D4 10.1 / BR7 / BR15: recheck every rule that may have changed since submission, under the room-row lock.
+async function approveBooking(req, res) {
+  const visible = await findVisibleBooking(req.params.bookingId, req.user);
+  const now = clock.now();
+  const result = await transaction(async client => {
+    const room = (await client.query('SELECT * FROM rooms WHERE id=$1 FOR UPDATE', [visible.room_id])).rows[0];
+    const booking = (await client.query('SELECT * FROM bookings WHERE id=$1 FOR UPDATE', [visible.id])).rows[0];
+    if (!transition(booking.status, 'approve', { by: 'Admin' }).ok) {
+      throw new ApiError(422, 'INVALID_STATUS_TRANSITION', `Only Pending requests can be approved; this one is ${booking.status}.`);
+    }
+    const start = hhmm(booking.start_time);
+    const end = hhmm(booking.end_time);
+    assertActive(room);
+    assertCapacity(room, booking.attendee_count);
+    assertWithinHours(room, start, end);
+    assertFuture(karachiInstant(booking.date, start), now);
+    await assertNotBlocked(client, room.id, booking.date, start, end);
+    await assertNoApprovedOverlap(client, room.id, booking.date, start, end, booking.id);
+
+    const updated = (await client.query(
+      `UPDATE bookings SET status='Approved', reviewed_by=$2, reviewed_at=$3, review_reason=NULL WHERE id=$1 RETURNING *`,
+      [booking.id, req.user.id, now]
+    )).rows[0];
+    const message = `Your booking for ${describe(updated, room.name)} was approved.`;
+    await recordEvent(client, { booking: updated, type: 'BOOKING_APPROVED', status: 'Approved', performedBy: req.user.id, message });
+    return { updated, message };
+  });
+  await notifyOwner(result.updated.student_id, 'BOOKING_APPROVED', result.message);
+  res.json({ success: true, data: reviewResult(result.updated) });
+}
+
+// D4 10.2: reject a Pending request, optionally with a reason for the student.
+async function rejectBooking(req, res) {
+  const raw = req.body?.reason;
+  const reason = typeof raw === 'string' ? raw.trim() : raw;
+  if (reason !== undefined && reason !== null && (typeof reason !== 'string' || reason.length > 300)) {
+    throw validationError({ reason: 'Reason must be at most 300 characters.' });
+  }
+  const visible = await findVisibleBooking(req.params.bookingId, req.user);
+  const now = clock.now();
+  const result = await transaction(async client => {
+    await client.query('SELECT id FROM rooms WHERE id=$1 FOR UPDATE', [visible.room_id]);
+    const booking = (await client.query('SELECT * FROM bookings WHERE id=$1 FOR UPDATE', [visible.id])).rows[0];
+    if (!transition(booking.status, 'reject', { by: 'Admin' }).ok) {
+      throw new ApiError(422, 'INVALID_STATUS_TRANSITION', `Only Pending requests can be rejected; this one is ${booking.status}.`);
+    }
+    const updated = (await client.query(
+      `UPDATE bookings SET status='Rejected', reviewed_by=$2, reviewed_at=$3, review_reason=$4 WHERE id=$1 RETURNING *`,
+      [booking.id, req.user.id, now, reason || null]
+    )).rows[0];
+    const what = describe(updated, visible.room_name);
+    const message = reason
+      ? `Your request for ${what} was rejected. Reason: ${reason}`
+      : `Your request for ${what} was rejected.`;
+    await recordEvent(client, { booking: updated, type: 'BOOKING_REJECTED', status: 'Rejected', performedBy: req.user.id, reason: reason || null, message });
+    return { updated, message };
+  });
+  await notifyOwner(result.updated.student_id, 'BOOKING_REJECTED', result.message);
+  res.json({ success: true, data: reviewResult(result.updated) });
+}
+
+module.exports = { createBooking, listBookings, getBooking, getHistory, cancelBooking, approveBooking, rejectBooking, bookingModel };

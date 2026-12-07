@@ -146,7 +146,7 @@ See `frontend/README.md`. In short: `cd frontend && npm install && npm run dev`,
 
 ### 7. Add rooms
 
-Room management screens arrive in Sprint 4. Until then, seed the three test-plan rooms from `backend/`:
+Admins can add rooms from the Rooms page. To start with the three test-plan rooms instead, run from `backend/`:
 
 ```bash
 npm run seed-rooms
@@ -179,6 +179,11 @@ All endpoints use the `/api/v1` prefix.
 | GET | `/bookings/{bookingId}` | One booking | Owner or Admin |
 | GET | `/bookings/{bookingId}/history` | Booking status history | Owner or Admin |
 | PUT | `/bookings/{bookingId}/cancel` | Cancel (students: 1-hour cutoff; admins: reason required) | Owner or Admin |
+| PUT | `/bookings/{bookingId}/approve` | Approve after rechecking every rule | Admin |
+| PUT | `/bookings/{bookingId}/reject` | Reject, optional reason | Admin |
+| POST | `/rooms` | Add a room | Admin |
+| GET | `/notifications` | Own notifications, newest first (`unreadOnly`) | Bearer token |
+| PUT | `/notifications/{notificationId}/read` | Mark one read | Owner |
 
 Student registration requires an `@khi.iba.edu.pk` email address and a five-digit ERP. Verification codes expire after 15 minutes. Access tokens expire after one hour. Email verification checks mailbox access; it is not official IBA single sign-on or enrollment verification.
 

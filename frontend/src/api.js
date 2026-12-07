@@ -17,7 +17,7 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
   }
 
   const payload = await res.json().catch(() => null);
-  if (res.ok && payload?.success) return { ok: true, status: res.status, data: payload.data, warnings: payload.warnings };
+  if (res.ok && payload?.success) return { ok: true, status: res.status, data: payload.data, pagination: payload.pagination, warnings: payload.warnings };
   const retryAfter = Number(res.headers.get('Retry-After')) || undefined;
   return {
     ok: false,

@@ -7,4 +7,6 @@ router.get('/bookings', authenticate, handle(ctrl.listBookings));
 router.get('/bookings/:bookingId', authenticate, handle(ctrl.getBooking));
 router.get('/bookings/:bookingId/history', authenticate, handle(ctrl.getHistory));
 router.put('/bookings/:bookingId/cancel', authenticate, handle(ctrl.cancelBooking));
+router.put('/bookings/:bookingId/approve', authenticate, requireRole('Admin'), handle(ctrl.approveBooking));
+router.put('/bookings/:bookingId/reject', authenticate, requireRole('Admin'), handle(ctrl.rejectBooking));
 module.exports = router;

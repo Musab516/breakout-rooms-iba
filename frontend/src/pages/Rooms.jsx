@@ -50,8 +50,9 @@ export default function Rooms() {
 
   return (
     <>
-      <div className="page__head">
+      <div className="page__head page__head--row">
         <h1>Rooms</h1>
+        {isAdmin && <Link to="/rooms/new" className="btn btn--small">Add room</Link>}
         <p className="muted">{isAdmin ? 'All breakout rooms.' : 'Pick a room to see free times and request a booking.'}</p>
       </div>
 

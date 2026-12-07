@@ -1,8 +1,9 @@
+const { randomUUID } = require('node:crypto');
 const { query } = require('../config/db');
 const clock = require('../utils/clock');
 const { ApiError, validationError } = require('../utils/errors');
 const { parseIntParam, parseList, pagination } = require('../utils/listQuery');
-const { addDays, hhmm, isDateString, karachiDate, toMinutes } = require('../utils/time');
+const { addDays, hhmm, isDateString, isTimeString, karachiDate, toMinutes } = require('../utils/time');
 const { BOOKING_WINDOW_DAYS, overlaps } = require('../domain/bookingRules');
 
 const ROOM_SORTS = { name: 'name', capacity: 'capacity', location: 'location' };
@@ -99,4 +100,43 @@ async function getAvailability(req, res) {
   res.json({ success: true, data: { roomId: room.id, date, slots } });
 }
 
-module.exports = { listRooms, getRoom, getAvailability, roomSummary };
+const isHourTime = t => isTimeString(t) && t.endsWith(':00');
+const textField = (value, min, max) => typeof value === 'string' && value.trim().length >= min && value.trim().length <= max;
+
+// D4 11.1: add a room (admin).
+async function createRoom(req, res) {
+  const body = req.body || {};
+  const fields = {};
+  if (!textField(body.name, 2, 100)) fields.name = 'Name must be 2-100 characters.';
+  if (!textField(body.location, 2, 100)) fields.location = 'Location must be 2-100 characters.';
+  if (!Number.isInteger(body.capacity) || body.capacity < 1 || body.capacity > 50) fields.capacity = 'Capacity must be a whole number from 1 to 50.';
+  const hours = body.bookableHours;
+  if (!hours || typeof hours !== 'object' || !isHourTime(hours.start) || !isHourTime(hours.end) || toMinutes(hours.start) >= toMinutes(hours.end)) {
+    fields.bookableHours = 'Hours need a start and end on the hour (HH:00), with start before end.';
+  }
+  const status = body.status ?? 'Active';
+  if (!['Active', 'Inactive'].includes(status)) fields.status = 'Status must be Active or Inactive.';
+  const facilities = body.facilities ?? [];
+  if (!Array.isArray(facilities) || facilities.length > 20 || !facilities.every(f => textField(f, 1, 50))) {
+    fields.facilities = 'Facilities must be a list of up to 20 names, each 1-50 characters.';
+  }
+  if (Object.keys(fields).length) throw validationError(fields);
+
+  const name = body.name.trim();
+  const duplicate = () => new ApiError(409, 'ROOM_NAME_EXISTS', 'A room with this name already exists.', { name: 'A room with this name already exists.' });
+  if ((await query('SELECT 1 FROM rooms WHERE lower(name)=lower($1)', [name])).rows.length) throw duplicate();
+  let room;
+  try {
+    room = (await query(
+      `INSERT INTO rooms (id, name, location, capacity, status, bookable_start, bookable_end, facilities)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [`room_${randomUUID().slice(0, 8)}`, name, body.location.trim(), body.capacity, status, hours.start, hours.end, [...new Set(facilities.map(f => f.trim()))]]
+    )).rows[0];
+  } catch (err) {
+    if (err.code === '23505') throw duplicate();
+    throw err;
+  }
+  res.status(201).json({ success: true, data: roomDetail(room, []) });
+}
+
+module.exports = { listRooms, getRoom, getAvailability, createRoom, roomSummary };

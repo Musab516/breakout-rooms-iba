@@ -24,8 +24,11 @@ Open http://localhost:5173. The Vite dev server proxies `/api` to `http://localh
 | `/student` | SCRUM-14 | Redirects to `/rooms` |
 | `/rooms` | SCRUM-17 | Room list with location, seats and sort filters |
 | `/rooms/:roomId` | SCRUM-18, SCRUM-19, SCRUM-20 | Room details, 15-day availability, booking request form |
-| `/bookings` | SCRUM-21, SCRUM-22 | My bookings with status tabs, history and cancellation |
-| `/admin` | SCRUM-15 | Admin dashboard placeholder (approvals arrive in Sprint 4) |
+| `/bookings` | SCRUM-21, SCRUM-22 | My bookings (admins: all bookings) with status tabs and cancellation |
+| `/bookings/:bookingId` | SCRUM-25 | Booking details with full history; admins approve/reject here too |
+| `/notifications` | SCRUM-24 | Students' notifications with unread filter and mark as read |
+| `/rooms/new` | SCRUM-31 | Admin: add a room |
+| `/admin` | SCRUM-27, SCRUM-28, SCRUM-29 | Admin pending queue with approve and reject |
 
 ## Sessions
 
