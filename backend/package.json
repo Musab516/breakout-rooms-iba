@@ -11,6 +11,7 @@
     "check:db": "node src/config/check-db.js",
     "create-admin": "node scripts/create-admin.js",
     "seed-rooms": "node scripts/seed-rooms.js",
+    "seed-iba-rooms": "node scripts/seed-iba-rooms.js",
     "jobs:run": "node scripts/run-booking-jobs.js"
   },
   "engines": {

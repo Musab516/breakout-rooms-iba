@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import Field from '../components/Field';
 import { IconArrowLeft, IconClock, IconMapPin, IconSettings, IconUsers } from '@tabler/icons-react';
@@ -16,6 +16,7 @@ function slotState(slot, date, now) {
 export default function RoomDetail() {
   const { roomId } = useParams();
   const { state: navState } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { session, authedRequest } = useAuth();
   const isStudent = session.user.role === 'Student';
   const today = karachiToday();
@@ -23,7 +24,9 @@ export default function RoomDetail() {
 
   const [room, setRoom] = useState(null);
   const [roomError, setRoomError] = useState('');
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(() => dates.includes(searchParams.get('date')) ? searchParams.get('date') : today);
+  const [calendar, setCalendar] = useState(null);
+  const [calendarError, setCalendarError] = useState('');
   const [slots, setSlots] = useState(null);
   const [slotsError, setSlotsError] = useState('');
   const [start, setStart] = useState(null);
@@ -33,6 +36,8 @@ export default function RoomDetail() {
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const requestedStart = searchParams.get('start');
 
   useEffect(() => {
     let active = true;
@@ -43,6 +48,17 @@ export default function RoomDetail() {
     });
     return () => { active = false; };
   }, [authedRequest, roomId]);
+
+  useEffect(() => {
+    if (!room) return undefined;
+    let active = true;
+    authedRequest(`/rooms/${roomId}/calendar?from=${today}`).then(res => {
+      if (!active) return;
+      if (res.ok) { setCalendar(res.data.days); setCalendarError(''); }
+      else if (res.status !== 401) setCalendarError(res.error.message);
+    });
+    return () => { active = false; };
+  }, [authedRequest, room, roomId, today]);
 
   const loadSlots = useCallback(async () => {
     setSlotsError('');
@@ -57,8 +73,30 @@ export default function RoomDetail() {
     if (room) loadSlots();
   }, [loadSlots, room]);
 
+  useEffect(() => {
+    if (!requestedStart || slots === null) return;
+    const index = slots.findIndex(slot => slot.start === requestedStart && slot.status === 'Available' && karachiInstant(date, slot.start) > new Date());
+    const next = new URLSearchParams(searchParams);
+    next.delete('start');
+    setSearchParams(next, { replace: true });
+    if (index >= 0) {
+      setStart(index);
+      setHours(1);
+      setReviewing(false);
+      if (window.matchMedia('(max-width: 860px)').matches) {
+        window.requestAnimationFrame(() => document.getElementById('booking-request')?.scrollIntoView({
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          block: 'start'
+        }));
+      }
+    } else {
+      setBanner({ type: 'warn', text: 'That start time is no longer available. Choose another free time.' });
+    }
+  }, [requestedStart, slots, date, searchParams, setSearchParams]);
+
   const now = new Date();
   const states = (slots || []).map(s => slotState(s, date, now));
+  const freeSlotCount = states.filter(s => s === 'Available').length;
 
   // How many consecutive free hours follow the chosen start (max 3).
   let maxHours = 0;
@@ -69,8 +107,25 @@ export default function RoomDetail() {
   function pick(index) {
     setBanner(null);
     setErrors({});
+    setReviewing(false);
     setStart(index);
     setHours(1);
+    if (window.matchMedia('(max-width: 860px)').matches) {
+      window.requestAnimationFrame(() => document.getElementById('booking-request')?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start'
+      }));
+    }
+  }
+
+  function chooseDate(nextDate) {
+    setBanner(null);
+    setReviewing(false);
+    setDate(nextDate);
+    const next = new URLSearchParams(searchParams);
+    next.set('date', nextDate);
+    next.delete('start');
+    setSearchParams(next, { replace: true });
   }
 
   async function submit(event) {
@@ -84,6 +139,14 @@ export default function RoomDetail() {
     setErrors(clientErrors);
     if (Object.keys(clientErrors).length) return;
 
+    setReviewing(true);
+  }
+
+  async function confirmSubmit() {
+    if (start === null || !slots?.[start]) return;
+    setBanner(null);
+    const trimmed = purpose.trim();
+    const count = Number(attendees);
     const startTime = slots[start].start;
     const endTime = slots[start + hours - 1].end;
     setSubmitting(true);
@@ -102,13 +165,16 @@ export default function RoomDetail() {
       setStart(null);
       setPurpose('');
       setAttendees('1');
+      setReviewing(false);
       loadSlots();
       return;
     }
     if (res.error.fields) {
       setErrors(res.error.fields);
+      setReviewing(false);
       return;
     }
+    setReviewing(false);
     setBanner({ type: 'error', text: res.error.message });
     if (['BOOKING_CONFLICT', 'ROOM_BLOCKED', 'PAST_DATE'].includes(res.error.code)) {
       setStart(null);
@@ -148,15 +214,29 @@ export default function RoomDetail() {
 
       <div className="room-layout">
         <section className="panel" aria-label="Availability">
-          <div className="date-strip" role="tablist" aria-label="Choose a date">
-            {dates.map(d => (
-              <button key={d} type="button" role="tab" aria-selected={d === date}
-                className={`date-chip${d === date ? ' date-chip--active' : ''}`} onClick={() => { setBanner(null); setDate(d); }}>
+          <div className="panel__head">
+            <div><h2>Availability</h2><p className="muted small">The next 14 days. Choose a day to see its time slots.</p></div>
+          </div>
+          {calendarError && <div className="banner banner--error" role="alert">Daily availability is unavailable. You can still check a date by selecting it.</div>}
+          <div className="availability-calendar" role="group" aria-label="Choose a date in the next 14 days">
+            {dates.map(d => {
+              const day = calendar?.find(item => item.date === d);
+              const availabilityClass = day ? (day.availableSlots > 0 ? 'calendar-day--open' : 'calendar-day--none') : '';
+              const availabilityText = day ? `${day.availableSlots} free ${day.availableSlots === 1 ? 'hour' : 'hours'}` : 'Checking';
+              return <button key={d} type="button" aria-pressed={d === date}
+                aria-label={`${formatDate(d, { weekday: 'long', year: 'numeric' })}, ${availabilityText}`}
+                className={`calendar-day${d === date ? ' calendar-day--active' : ''} ${availabilityClass}`}
+                onClick={() => chooseDate(d)}>
                 <span className="date-chip__day">{d === today ? 'Today' : formatDate(d, { day: undefined, month: undefined })}</span>
                 <span className="date-chip__date">{formatDate(d, { weekday: undefined })}</span>
-              </button>
-            ))}
+                <span className="calendar-day__availability">{availabilityText}</span>
+              </button>;
+            })}
           </div>
+          <ul className="legend calendar-legend" aria-label="Daily availability legend">
+            <li><span className="swatch swatch--available" />At least one free hour</li>
+            <li><span className="swatch swatch--booked" />No free hours</li>
+          </ul>
 
           <div className="slots-head">
             <span>{formatDate(date, { weekday: 'long', month: 'long' })}</span>
@@ -189,6 +269,9 @@ export default function RoomDetail() {
               })}
             </div>
           )}
+          {isStudent && slots?.length > 0 && freeSlotCount === 0 && <div className="availability-notice" role="status">
+            No free times remain on this date. Choose another date above. Pending requests do not reserve a time; approved bookings and room closures do.
+          </div>}
 
           <ul className="legend" aria-label="Legend">
             <li><span className="swatch swatch--available" />Free</li>
@@ -198,10 +281,10 @@ export default function RoomDetail() {
           </ul>
         </section>
 
-        <aside className="panel request">
+        <aside id="booking-request" className="panel request" aria-labelledby="request-heading">
           {isStudent ? (
             <form onSubmit={submit} noValidate>
-              <h2>Your request</h2>
+              <h2 id="request-heading">Your request</h2>
               {banner && (
                 <div className={`banner banner--${banner.type}`} role={banner.type === 'error' ? 'alert' : 'status'}>
                   <span>{banner.text}{banner.link && <> <Link to="/bookings">View my bookings</Link></>}</span>
@@ -210,7 +293,7 @@ export default function RoomDetail() {
               {!selected && !banner && (
                 <p className="muted small request__summary">Choose a free start time on the left. Pending requests don&apos;t block a time; only approved bookings do.</p>
               )}
-              {selected && (
+              {selected && !reviewing && (
                 <>
                   <div className="request__summary" key={`${date}-${start}-${hours}`}>
                     <div className="request__time">{selected.from} – {selected.to}</div>
@@ -218,7 +301,7 @@ export default function RoomDetail() {
                   </div>
                   <div className="field">
                     <label htmlFor="bk-hours">Duration</label>
-                    <select id="bk-hours" value={hours} onChange={e => setHours(Number(e.target.value))}>
+                    <select id="bk-hours" value={hours} onChange={e => { setHours(Number(e.target.value)); setReviewing(false); }}>
                       {Array.from({ length: maxHours }, (_, i) => i + 1).map(h => (
                         <option key={h} value={h}>{h} hour{h > 1 ? 's' : ''} (until {slots[start + h - 1].end})</option>
                       ))}
@@ -228,19 +311,34 @@ export default function RoomDetail() {
                   <Field id="bk-attendees" label={`Attendees (max ${room.capacity})`} error={errors.attendeeCount}>
                     {props => (
                       <input {...props} type="number" inputMode="numeric" min={1} max={room.capacity}
-                        value={attendees} onChange={e => { setAttendees(e.target.value); setErrors(x => ({ ...x, attendeeCount: undefined })); }} />
+                        value={attendees} onChange={e => { setAttendees(e.target.value); setReviewing(false); setErrors(x => ({ ...x, attendeeCount: undefined })); }} />
                     )}
                   </Field>
                   <Field id="bk-purpose" label="Purpose" error={errors.purpose} hint={`${purpose.trim().length}/200`}>
                     {props => (
                       <textarea {...props} rows={3} maxLength={200} placeholder="Group project meeting"
-                        value={purpose} onChange={e => { setPurpose(e.target.value); setErrors(x => ({ ...x, purpose: undefined })); }} />
+                        value={purpose} onChange={e => { setPurpose(e.target.value); setReviewing(false); setErrors(x => ({ ...x, purpose: undefined })); }} />
                     )}
                   </Field>
-                  <button type="submit" className="btn" disabled={submitting}>{submitting ? 'Sending…' : 'Request booking'}</button>
+                  <button type="submit" className="btn">Review booking</button>
                   <p className="muted small" style={{ textAlign: 'center', margin: '10px 0 0' }}>You&apos;ll get an email when it&apos;s reviewed.</p>
                 </>
               )}
+              {selected && reviewing && <section className="booking-confirm" aria-labelledby="confirm-booking-heading">
+                <h3 id="confirm-booking-heading">Confirm your request</h3>
+                <dl className="booking-confirm__details">
+                  <dt>Room</dt><dd>{room.name}</dd>
+                  <dt>Date</dt><dd>{formatDate(date, { weekday: 'long', year: 'numeric', month: 'long' })}</dd>
+                  <dt>Time</dt><dd>{selected.from}–{selected.to} · {hours} hour{hours > 1 ? 's' : ''}</dd>
+                  <dt>Group</dt><dd>{attendees} of {room.capacity} people</dd>
+                  <dt>Purpose</dt><dd>{purpose.trim()}</dd>
+                </dl>
+                <p className="booking-confirm__note">This request stays Pending until an admin approves it. The room is not reserved before approval.</p>
+                <div className="booking-confirm__actions">
+                  <button type="button" className="btn btn--secondary" onClick={() => setReviewing(false)}>Edit request</button>
+                  <button type="button" className="btn" disabled={submitting} onClick={confirmSubmit}>{submitting ? 'Sending…' : 'Send request'}</button>
+                </div>
+              </section>}
             </form>
           ) : (
             <>

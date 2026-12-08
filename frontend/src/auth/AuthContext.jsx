@@ -21,7 +21,7 @@ function writeSession(session) {
 }
 
 export function homeFor(role) {
-  return role === 'Admin' ? '/admin' : '/rooms';
+  return role === 'Admin' ? '/admin' : '/dashboard';
 }
 
 export function AuthProvider({ children }) {

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import CancelBooking from '../components/CancelBooking';
 import DateBlock from '../components/DateBlock';
+import BookingStatusHelp from '../components/BookingStatusHelp';
 import { formatDate, karachiInstant, karachiToday } from '../time';
 
 const TABS = ['Upcoming', 'Pending', 'Approved', 'Rejected', 'Cancelled', 'Completed', 'All'];
@@ -24,12 +25,12 @@ function BookingCard({ booking, isAdmin, onCancelled }) {
         </div>
         <div className="booking__when">{booking.startTime}–{booking.endTime} · {formatDate(booking.date, { year: 'numeric' })}</div>
         <div className="muted small">
-          {booking.room.location} · {booking.attendeeCount} attendee{booking.attendeeCount > 1 ? 's' : ''}
+          {booking.room.location} · {booking.attendeeCount} of {booking.room.capacity} seats
           {isAdmin && <> · {booking.student.name} ({booking.student.erp})</>}
         </div>
         <div className="booking__purpose">{booking.purpose}</div>
         {booking.reviewReason && <div className="booking__reason">Reason: {booking.reviewReason}</div>}
-        {booking.status === 'Pending' && !isAdmin && <div className="muted small">Waiting for admin review. The time is not reserved yet.</div>}
+        {!isAdmin && <BookingStatusHelp status={booking.status} />}
       </div>
       <div className="booking__actions">
         <Link to={`/bookings/${booking.id}`} className="small">Details and history</Link>
@@ -41,8 +42,10 @@ function BookingCard({ booking, isAdmin, onCancelled }) {
 
 export default function MyBookings() {
   const { session, authedRequest } = useAuth();
+  const [searchParams] = useSearchParams();
   const isAdmin = session.user.role === 'Admin';
-  const [tab, setTab] = useState('Upcoming');
+  const requestedTab = searchParams.get('tab');
+  const [tab, setTab] = useState(() => TABS.includes(requestedTab) ? requestedTab : 'Upcoming');
   const [state, setState] = useState({ loading: true, bookings: [], error: '' });
   const [notice, setNotice] = useState('');
 
