@@ -65,7 +65,7 @@ export default function Login() {
     <AuthLayout>
       <div className="card">
         <h1>Welcome back</h1>
-        <p className="card__lead">Sign in with your registered IBA email account.</p>
+        <p className="card__lead">Sign in with your IBA account.</p>
 
         {banner && (
           <div className={`banner banner--${banner.type}`} role={banner.type === 'error' ? 'alert' : 'status'}>

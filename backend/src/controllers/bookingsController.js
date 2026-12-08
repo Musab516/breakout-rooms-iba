@@ -22,7 +22,7 @@ function bookingModel(b) {
 }
 
 const SELECT_WITH_NAMES = `
-  SELECT b.*, u.name AS student_name, u.erp AS student_erp, r.name AS room_name, r.location AS room_location, r.capacity AS room_capacity
+  SELECT b.*, u.name AS student_name, u.erp AS student_erp, r.name AS room_name, r.location AS room_location
   FROM bookings b JOIN users u ON u.id = b.student_id JOIN rooms r ON r.id = b.room_id`;
 
 // Booking rule checks shared by submission (D4 9.1) and approval (D4 10.1); each throws the D4 error.
@@ -137,7 +137,7 @@ async function listBookings(req, res) {
     data: rows.map(b => ({
       id: b.id,
       student: { id: b.student_id, name: b.student_name, erp: b.student_erp },
-      room: { id: b.room_id, name: b.room_name, location: b.room_location, capacity: b.room_capacity },
+      room: { id: b.room_id, name: b.room_name, location: b.room_location },
       date: b.date, startTime: hhmm(b.start_time), endTime: hhmm(b.end_time),
       purpose: b.purpose, attendeeCount: b.attendee_count, status: b.status,
       reviewReason: b.review_reason, createdAt: toKarachiIso(b.created_at)
@@ -161,7 +161,7 @@ async function getBooking(req, res) {
     data: {
       ...bookingModel(b),
       student: { name: b.student_name, erp: b.student_erp },
-      room: { name: b.room_name, location: b.room_location, capacity: b.room_capacity }
+      room: { name: b.room_name, location: b.room_location }
     }
   });
 }

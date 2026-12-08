@@ -110,22 +110,12 @@ CREATE TABLE IF NOT EXISTS public.notifications (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES public.users(id),
   booking_id TEXT NOT NULL REFERENCES public.bookings(id),
-  type TEXT NOT NULL CHECK (type IN ('BOOKING_SUBMITTED','BOOKING_APPROVED','BOOKING_REJECTED','BOOKING_CANCELLED','BOOKING_REMINDER')),
+  type TEXT NOT NULL CHECK (type IN ('BOOKING_SUBMITTED','BOOKING_APPROVED','BOOKING_REJECTED','BOOKING_CANCELLED')),
   message TEXT NOT NULL,
   read BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON public.notifications(user_id,read,created_at DESC);
-
--- Idempotent reminder outbox: one in-app reminder per approved booking, with bounded email retries.
-CREATE TABLE IF NOT EXISTS public.booking_reminders (
-  booking_id TEXT PRIMARY KEY REFERENCES public.bookings(id) ON DELETE CASCADE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  email_sent_at TIMESTAMPTZ,
-  email_attempts SMALLINT NOT NULL DEFAULT 0 CHECK (email_attempts BETWEEN 0 AND 3),
-  last_attempt_at TIMESTAMPTZ,
-  last_email_error TEXT
-);
 
 -- Restrict access through Supabase's REST interface.
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
@@ -135,7 +125,6 @@ ALTER TABLE public.room_blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bookings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.booking_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.booking_reminders ENABLE ROW LEVEL SECURITY;
 CREATE TABLE IF NOT EXISTS public.room_changes (
   id TEXT PRIMARY KEY,
   room_id TEXT NOT NULL REFERENCES public.rooms(id),

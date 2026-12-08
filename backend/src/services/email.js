@@ -61,8 +61,7 @@ const BOOKING_SUBJECTS = {
   BOOKING_SUBMITTED: 'Booking request received',
   BOOKING_APPROVED: 'Booking approved',
   BOOKING_REJECTED: 'Booking request rejected',
-  BOOKING_CANCELLED: 'Booking cancelled',
-  BOOKING_REMINDER: 'Booking reminder'
+  BOOKING_CANCELLED: 'Booking cancelled'
 };
 
 // D4 12.4: called after the database change commits. details = { message }

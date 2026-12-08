@@ -5,7 +5,6 @@ import StatusBadge from '../components/StatusBadge';
 import BookingTimeline from '../components/BookingTimeline';
 import ReviewActions from '../components/ReviewActions';
 import CancelBooking from '../components/CancelBooking';
-import BookingStatusHelp from '../components/BookingStatusHelp';
 import { IconArrowLeft } from '@tabler/icons-react';
 import { formatDate } from '../time';
 
@@ -49,11 +48,11 @@ export default function BookingDetail() {
           <dl className="profile">
             <dt>Room</dt><dd><Link to={`/rooms/${booking.roomId}`}>{booking.room.name}</Link>, {booking.room.location}</dd>
             {isAdmin && <><dt>Student</dt><dd>{booking.student.name} ({booking.student.erp})</dd></>}
-            <dt>Group size</dt><dd>{booking.attendeeCount} of {booking.room.capacity} seats</dd>
+            <dt>Attendees</dt><dd>{booking.attendeeCount}</dd>
             <dt>Purpose</dt><dd>{booking.purpose}</dd>
             {booking.reviewReason && <><dt>Reason</dt><dd>{booking.reviewReason}</dd></>}
           </dl>
-          {!isAdmin && <BookingStatusHelp status={booking.status} />}
+          {booking.status === 'Pending' && !isAdmin && <p className="muted small">Waiting for admin review. The time is not reserved until it&apos;s approved.</p>}
           {isAdmin && booking.status === 'Pending' && <ReviewActions bookingId={booking.id} onDone={changed} />}
           {['Pending', 'Approved'].includes(booking.status) && (
             <CancelBooking booking={booking} isAdmin={isAdmin} onCancelled={changed} />

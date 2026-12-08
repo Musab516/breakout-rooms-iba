@@ -3,13 +3,13 @@ const { query, transaction } = require('../config/db');
 const clock = require('../utils/clock');
 const { ApiError, validationError } = require('../utils/errors');
 const { parseIntParam, parseList, pagination } = require('../utils/listQuery');
-const { addDays, hhmm, isDateString, isTimeString, karachiDate, karachiInstant, toKarachiIso, toMinutes } = require('../utils/time');
+const { addDays, hhmm, isDateString, isTimeString, karachiDate, toKarachiIso, toMinutes } = require('../utils/time');
 const { BOOKING_WINDOW_DAYS, overlaps } = require('../domain/bookingRules');
 
 const ROOM_SORTS = { name: 'name', capacity: 'capacity', location: 'location' };
 
 function roomSummary(r) {
-  return { id: r.id, name: r.name, location: r.location, capacity: r.capacity, status: r.status, facilities: r.facilities || [] };
+  return { id: r.id, name: r.name, location: r.location, capacity: r.capacity, status: r.status };
 }
 
 function roomDetail(r, blocks) {
@@ -36,92 +36,27 @@ async function listRooms(req, res) {
   const list = parseList(q, ROOM_SORTS, 'name');
   const fields = { ...list.fields };
   const status = q.status ?? 'Active';
-  const availabilityDate = q.date;
-  const availableOnly = q.availableOnly === 'true';
-  const rawFacilities = q.facility === undefined ? [] : (Array.isArray(q.facility) ? q.facility : [q.facility]);
-  const facilities = [...new Set(rawFacilities.map(f => typeof f === 'string' ? f.trim() : f))];
   if (!['Active', 'Inactive', 'All'].includes(status)) fields.status = 'status must be Active, Inactive or All.';
   if (q.location !== undefined && (typeof q.location !== 'string' || q.location.length > 100)) fields.location = 'location must be at most 100 characters.';
   const minCapacity = parseIntParam(q.minCapacity, 1, 50);
   if (minCapacity.error) fields.minCapacity = 'minCapacity must be between 1 and 50.';
-  if (availabilityDate !== undefined && !isDateString(availabilityDate)) fields.date = 'date must be YYYY-MM-DD.';
-  if (q.availableOnly !== undefined && !['true', 'false'].includes(q.availableOnly)) fields.availableOnly = 'availableOnly must be true or false.';
-  if (facilities.length > 10 || facilities.some(f => typeof f !== 'string' || f.length < 1 || f.length > 50)) {
-    fields.facility = 'Select up to 10 valid facility names.';
-  }
-  if (availableOnly && !availabilityDate) fields.availableOnly = 'Choose a date before filtering by availability.';
-  if (availabilityDate && isDateString(availabilityDate)) {
-    const today = karachiDate(clock.now());
-    if (availabilityDate < today || availabilityDate > addDays(today, BOOKING_WINDOW_DAYS)) {
-      fields.date = `date must be from today through ${addDays(today, BOOKING_WINDOW_DAYS)}.`;
-    }
-  }
   if (Object.keys(fields).length) throw validationError(fields);
   if (req.user.role !== 'Admin' && status !== 'Active') throw new ApiError(403, 'FORBIDDEN_ROLE', 'Students can only list Active rooms.');
 
   const where = [];
   const params = [];
-  let fromSql = 'rooms r';
-  if (availabilityDate) {
-    params.push(availabilityDate, clock.now());
-    const dateParam = params.length - 1;
-    const nowParam = params.length;
-    fromSql += ` LEFT JOIN LATERAL (
-      SELECT COUNT(*)::int AS available_slots,
-      COALESCE(array_agg(to_char(slot.start_at, 'HH24:MI') ORDER BY slot.start_at), ARRAY[]::text[]) AS available_times
-      FROM generate_series(
-        $${dateParam}::date + r.bookable_start,
-        $${dateParam}::date + r.bookable_end - INTERVAL '1 hour',
-        INTERVAL '1 hour'
-      ) AS slot(start_at)
-      WHERE (slot.start_at AT TIME ZONE 'Asia/Karachi') > $${nowParam}
-        AND NOT EXISTS (
-          SELECT 1 FROM room_blocks b
-          WHERE b.room_id=r.id AND b.date=$${dateParam}::date
-            AND b.start_time < slot.start_at::time + INTERVAL '1 hour'
-            AND b.end_time > slot.start_at::time
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM bookings bk
-          WHERE bk.room_id=r.id AND bk.date=$${dateParam}::date AND bk.status='Approved'
-            AND bk.start_time < slot.start_at::time + INTERVAL '1 hour'
-            AND bk.end_time > slot.start_at::time
-        )
-    ) availability ON TRUE`;
-  }
-  if (status !== 'All') { params.push(status); where.push(`r.status = $${params.length}`); }
-  if (q.location?.trim()) { params.push(`%${q.location.trim()}%`); where.push(`r.location ILIKE $${params.length}`); }
-  if (minCapacity.value) { params.push(minCapacity.value); where.push(`r.capacity >= $${params.length}`); }
-  if (facilities.length) { params.push(facilities); where.push(`r.facilities @> $${params.length}::text[]`); }
-  if (availableOnly) where.push('availability.available_slots > 0');
+  if (status !== 'All') { params.push(status); where.push(`status = $${params.length}`); }
+  if (q.location?.trim()) { params.push(`%${q.location.trim()}%`); where.push(`location ILIKE $${params.length}`); }
+  if (minCapacity.value) { params.push(minCapacity.value); where.push(`capacity >= $${params.length}`); }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
-  const total = Number((await query(`SELECT COUNT(*) FROM ${fromSql} ${whereSql}`, params)).rows[0].count);
+  const total = Number((await query(`SELECT COUNT(*) FROM rooms ${whereSql}`, params)).rows[0].count);
   const { rows } = await query(
-    `SELECT r.*${availabilityDate ? ', availability.available_slots, availability.available_times' : ''} FROM ${fromSql} ${whereSql}
-     ORDER BY r.${ROOM_SORTS[list.sort]} ${list.order}, r.name ASC
+    `SELECT * FROM rooms ${whereSql} ORDER BY ${ROOM_SORTS[list.sort]} ${list.order}, name ASC
      LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, list.limit, list.offset]
   );
-  res.json({
-    success: true,
-    data: rows.map(r => ({
-      ...roomSummary(r),
-      ...(availabilityDate ? { availableSlots: r.available_slots, availableTimes: r.available_times } : {})
-    })),
-    pagination: pagination(total, list.page, list.limit)
-  });
-}
-
-async function listFacilities(req, res) {
-  const activeOnly = req.user.role !== 'Admin';
-  const { rows } = await query(
-    `SELECT DISTINCT trim(f.name) AS name
-     FROM rooms r CROSS JOIN LATERAL unnest(r.facilities) AS f(name)
-     ${activeOnly ? "WHERE r.status='Active'" : ''}
-     ORDER BY name`
-  );
-  res.json({ success: true, data: rows.map(r => r.name) });
+  res.json({ success: true, data: rows.map(roomSummary), pagination: pagination(total, list.page, list.limit) });
 }
 
 async function getRoom(req, res) {
@@ -152,46 +87,17 @@ async function getAvailability(req, res) {
            WHERE room_id=$1 AND date=$2 AND status IN ('Approved','Pending')`, [room.id, date])
   ]);
 
-  res.json({ success: true, data: { roomId: room.id, date, slots: availabilitySlots(room, date, blocks.rows, bookings.rows) } });
-}
-
-function availabilitySlots(room, date, blocks, bookings) {
   const slots = [];
   for (let m = toMinutes(room.bookable_start); m + 60 <= toMinutes(room.bookable_end); m += 60) {
     const start = `${String(m / 60).padStart(2, '0')}:00`;
     const end = `${String(m / 60 + 1).padStart(2, '0')}:00`;
     const hits = list => list.filter(r => overlaps(start, end, r.start_time, r.end_time));
     let status = 'Available';
-    if (hits(blocks).length) status = 'Blocked';
-    else if (hits(bookings.filter(b => b.status === 'Approved')).length) status = 'Booked';
-    slots.push({ start, end, status, pendingRequests: hits(bookings.filter(b => b.status === 'Pending')).length });
+    if (hits(blocks.rows).length) status = 'Blocked';
+    else if (hits(bookings.rows.filter(b => b.status === 'Approved')).length) status = 'Booked';
+    slots.push({ start, end, status, pendingRequests: hits(bookings.rows.filter(b => b.status === 'Pending')).length });
   }
-  return slots;
-}
-
-async function getCalendar(req, res) {
-  const from = req.query.from || karachiDate(clock.now());
-  if (!isDateString(from)) throw validationError({ from: 'from must be YYYY-MM-DD.' });
-  const now = clock.now();
-  const today = karachiDate(now);
-  const through = addDays(today, BOOKING_WINDOW_DAYS);
-  if (from < today || from > through) {
-    throw new ApiError(422, 'BOOKING_WINDOW_EXCEEDED', `from must be between ${today} and ${through}.`);
-  }
-  const room = await findVisibleRoom(req.params.roomId, req.user);
-  const dates = [];
-  for (let date = from; date <= through; date = addDays(date, 1)) dates.push(date);
-  const [blocks, bookings] = await Promise.all([
-    query('SELECT date, start_time, end_time FROM room_blocks WHERE room_id=$1 AND date BETWEEN $2 AND $3', [room.id, from, through]),
-    query(`SELECT date, start_time, end_time, status FROM bookings
-           WHERE room_id=$1 AND date BETWEEN $2 AND $3 AND status IN ('Approved','Pending')`, [room.id, from, through])
-  ]);
-  const days = dates.map(date => {
-    const slots = availabilitySlots(room, date, blocks.rows.filter(b => b.date === date), bookings.rows.filter(b => b.date === date));
-    const availableSlots = slots.filter(s => s.status === 'Available' && karachiInstant(date, s.start) > now).length;
-    return { date, availableSlots, slots };
-  });
-  res.json({ success: true, data: { roomId: room.id, from, through, days } });
+  res.json({ success: true, data: { roomId: room.id, date, slots } });
 }
 
 const isHourTime = t => isTimeString(t) && t.endsWith(':00');
@@ -258,8 +164,8 @@ async function futureBlocks(client, roomId, today) {
 // D4 11.2: partial update of name, location, capacity; status=Active reactivates.
 async function updateRoom(req, res) {
   const body = req.body || {};
-  const editable = ['name', 'location', 'capacity', 'status', 'facilities'].filter(k => body[k] !== undefined);
-  if (!editable.length) throw validationError({ body: 'Send at least one of name, location, capacity, status or facilities.' });
+  const editable = ['name', 'location', 'capacity', 'status'].filter(k => body[k] !== undefined);
+  if (!editable.length) throw validationError({ body: 'Send at least one of name, location, capacity or status.' });
   const fields = {};
   if (body.name !== undefined && !textField(body.name, 2, 100)) fields.name = 'Name must be 2-100 characters.';
   if (body.location !== undefined && !textField(body.location, 2, 100)) fields.location = 'Location must be 2-100 characters.';
@@ -267,9 +173,6 @@ async function updateRoom(req, res) {
     fields.capacity = 'Capacity must be a whole number from 1 to 50.';
   }
   if (body.status !== undefined && body.status !== 'Active') fields.status = 'Only status Active (reactivate) is allowed here; use /deactivate to deactivate.';
-  if (body.facilities !== undefined && (!Array.isArray(body.facilities) || body.facilities.length > 20 || !body.facilities.every(f => textField(f, 1, 50)))) {
-    fields.facilities = 'Facilities must be a list of up to 20 names, each 1-50 characters.';
-  }
   if (Object.keys(fields).length) throw validationError(fields);
 
   const now = clock.now();
@@ -279,8 +182,7 @@ async function updateRoom(req, res) {
       name: body.name !== undefined ? body.name.trim() : current.name,
       location: body.location !== undefined ? body.location.trim() : current.location,
       capacity: body.capacity ?? current.capacity,
-      status: body.status ?? current.status,
-      facilities: body.facilities !== undefined ? [...new Set(body.facilities.map(f => f.trim()))] : current.facilities
+      status: body.status ?? current.status
     };
     if (next.name.toLowerCase() !== current.name.toLowerCase()
       && (await client.query('SELECT 1 FROM rooms WHERE lower(name)=lower($1) AND id<>$2', [next.name, current.id])).rows.length) {
@@ -297,16 +199,13 @@ async function updateRoom(req, res) {
       }
     }
     const changes = {};
-    for (const k of ['name', 'location', 'capacity', 'status', 'facilities']) {
-      const changed = k === 'facilities'
-        ? JSON.stringify(next[k]) !== JSON.stringify(current[k] || [])
-        : next[k] !== current[k];
-      if (changed) changes[k] = { from: current[k], to: next[k] };
+    for (const k of ['name', 'location', 'capacity', 'status']) {
+      if (next[k] !== current[k]) changes[k] = { from: current[k], to: next[k] };
     }
     if (!Object.keys(changes).length) return current;
     const updated = (await client.query(
-      'UPDATE rooms SET name=$2, location=$3, capacity=$4, status=$5, facilities=$6, updated_at=NOW() WHERE id=$1 RETURNING *',
-      [current.id, next.name, next.location, next.capacity, next.status, next.facilities]
+      'UPDATE rooms SET name=$2, location=$3, capacity=$4, status=$5, updated_at=NOW() WHERE id=$1 RETURNING *',
+      [current.id, next.name, next.location, next.capacity, next.status]
     )).rows[0];
     const reactivated = changes.status && Object.keys(changes).length === 1;
     await recordChange(client, current.id, req.user.id, reactivated ? 'REACTIVATED' : 'EDITED', changes);
@@ -465,4 +364,4 @@ async function getRoomChanges(req, res) {
   });
 }
 
-module.exports = { listRooms, listFacilities, getRoom, getAvailability, getCalendar, createRoom, updateRoom, deactivateRoom, updateAvailability, getRoomChanges, roomSummary };
+module.exports = { listRooms, getRoom, getAvailability, createRoom, updateRoom, deactivateRoom, updateAvailability, getRoomChanges, roomSummary };

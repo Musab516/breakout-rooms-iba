@@ -17,7 +17,7 @@ This repository contains the Software Engineering project developed by **Team Ch
 
 | Component | Technology |
 | --- | --- |
-| Frontend | React, Vite |
+| Frontend | React (planned) |
 | Backend | Node.js, Express |
 | Database | PostgreSQL (Supabase) |
 | Authentication | JWT, bcrypt, email verification |
@@ -26,20 +26,18 @@ This repository contains the Software Engineering project developed by **Team Ch
 
 The project can be developed locally using free tools and a Supabase Free database. No paid hosting service is required for local development.
 
-## Current implementation
+## Project status
 
-The repository contains the working React frontend and Express API for the core student and administrator flows:
+Sprint 1 focuses on authentication and the initial development environment. The repository currently contains:
 
-- Student registration with IBA email verification, sign-in, role-based routing, and protected API access. Email verification confirms mailbox access and input format; it does not provide IBA SSO or confirm enrollment.
-- Searchable room inventory, campus/building and capacity filters, availability calendars, and hourly slot selection.
-- Booking requests, review-before-submit, cancellation, status history, and in-app notifications.
-- Admin overview, request approval/rejection, room inventory management, closures, and audit history.
-- PostgreSQL/Supabase persistence, server-side validation, approval conflict checks, email integration, and automatic booking status maintenance.
-- Student Dashboard and Help & Support pages.
+- Express API with registration, email verification, login, and authenticated user endpoints.
+- Database schema for users, rooms, bookings, room blocks, booking history, and notifications.
+- Database connectivity and health-check endpoints.
+- Input validation, JWT middleware, password hashing, and basic API rate limiting.
+- Unit tests, plus integration tests for every Sprint 1 auth test case (TC-01 to TC-07, TC-32 step 3).
+- React frontend (`frontend/`) with register, verify, sign-in, and placeholder student and admin dashboards.
 
-The current Supabase database contains 19 active IBA room records. `npm run seed-iba-rooms` adds missing records to a newly initialized database without overwriting existing room settings. `npm run seed-rooms` remains the three-room fixture for automated tests.
-
-Backend unit and API integration tests are in `backend/test/`. Integration tests require `TEST_DATABASE_URL` to point to a disposable database; they truncate project tables and must never use the shared Supabase database. GitHub Actions runs these tests against its own throwaway PostgreSQL service and runs frontend lint/build. The k6 API scenario is in `scripts/k6/booking-api.js`; browser/device checks still require manual execution or a future browser automation setup.
+Room availability endpoints, booking workflows, admin room management, and production deployment are not yet implemented. Database schema files and wireframes describe those features but do not mean they are functional.
 
 ## Directory structure
 
@@ -148,13 +146,7 @@ See `frontend/README.md`. In short: `cd frontend && npm install && npm run dev`,
 
 ### 7. Add rooms
 
-Admins can add rooms from the Rooms page. To add the current IBA inventory to a newly initialized database, run this once from `backend/`:
-
-```bash
-npm run seed-iba-rooms
-```
-
-It inserts missing IDs only; it does not overwrite existing capacity, hours, facilities, or status. To load the three synthetic test-plan rooms instead, run:
+Admins can add rooms from the Rooms page. To start with the three test-plan rooms instead, run from `backend/`:
 
 ```bash
 npm run seed-rooms
@@ -211,7 +203,6 @@ Run these from `backend/`:
 | `npm run check:db` | Check the database connection |
 | `npm run create-admin` | Create an admin, or reset an admin's password |
 | `npm run seed-rooms` | Add or reset Breakout Rooms 1-3 from the test plan |
-| `npm run seed-iba-rooms` | Add missing records from the current 19-room inventory without overwriting existing rooms |
 | `npm run jobs:run` | Expire stale Pending requests and complete finished bookings once |
 
 `TEST_DATABASE_URL` must point to a throwaway database loaded with `sql/schema.sql`. The integration tests empty the tables, so never point it at Supabase.
@@ -239,14 +230,12 @@ Before pushing, check `git status` to ensure `.env`, credentials, and `node_modu
 - JWTs are verified on protected routes, and user roles are read from the database.
 - Supabase Row Level Security is enabled on the project tables without public access policies.
 - PostgreSQL prevents overlapping approved bookings for the same room and time range.
-- Booking approval rechecks availability in the API; the database also prevents overlapping Approved bookings.
+- Booking approval logic still needs a transactional conflict and room-availability recheck when the admin endpoints are implemented.
 - Test accounts and sample rooms should be used during development. Official room details and booking policies require confirmation from IBA.
 
-## Verification status
+## Planned work
 
-Run API integration tests only against a disposable PostgreSQL database configured through `TEST_DATABASE_URL`. They truncate project tables. Planned browser checks should cover student and admin journeys at phone, tablet, and laptop widths. Run performance and concurrency checks against staging, never against the shared production database. The existing test suite covers backend unit and API behavior; browser and load testing remain open tasks.
-
-To run the k6 load scenario against an isolated staging environment, set `API_BASE_URL` and a dedicated `STUDENT_TOKEN`, then run `k6 run scripts/k6/booking-api.js`. It ramps to 50 virtual users and checks 95th-percentile list-read latency under two seconds. Booking writes are disabled by default; to include writes, set `ENABLE_BOOKING_WRITES=true` and `ROOM_ID`, and configure staging `RATE_LIMIT_PER_MINUTE` above 200 so the test measures the API rather than the normal per-user throttle. Use only a disposable staging database. Write latency target is three seconds. Clean up generated pending test requests after the run. Never use the shared production database for this test.
+The remaining development work includes room listings and availability, booking requests and cancellations, booking status notifications, and the administrator dashboard. Features will be implemented according to the agreed sprint plan.
 
 ## Deployment
 

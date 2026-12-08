@@ -54,7 +54,7 @@ export default function Notifications() {
     <>
       <div className="page__head">
         <h1>Notifications</h1>
-        <p className="muted">Booking updates and reminders. Select one to see the booking.</p>
+        <p className="muted">Updates about your booking requests. Select one to see the booking.</p>
       </div>
 
       <div className="toolbar">
