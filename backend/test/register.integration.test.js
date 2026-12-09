@@ -1,7 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { assertSafeTestDatabase } = require('./helpers/databaseSafety');
 
 const DB = process.env.TEST_DATABASE_URL;
+assertSafeTestDatabase(DB);
 const skip = DB ? false : 'TEST_DATABASE_URL not set (use a disposable database, never the shared Supabase one)';
 
 let base, server, pool, sent, emailShouldFail;

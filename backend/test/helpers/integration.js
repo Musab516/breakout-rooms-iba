@@ -1,8 +1,10 @@
 const test = require('node:test');
 const { randomUUID } = require('node:crypto');
 const bcrypt = require('bcryptjs');
+const { assertSafeTestDatabase } = require('./databaseSafety');
 
 const DB = process.env.TEST_DATABASE_URL;
+assertSafeTestDatabase(DB);
 const skip = DB ? false : 'TEST_DATABASE_URL not set (use a disposable database, never the shared Supabase one)';
 
 const TABLES = 'users, email_verification_codes, rooms, room_blocks, room_changes, bookings, booking_events, notifications, booking_reminders';
