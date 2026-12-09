@@ -70,6 +70,26 @@ breakout-rooms-iba/
 - Git
 - A Supabase project on the Free plan
 
+### Quick start
+
+After completing the setup steps below, run the backend and frontend in separate terminals.
+
+**Terminal 1 — backend**
+
+```bash
+cd backend
+npm run dev
+```
+
+**Terminal 2 — frontend**
+
+```bash
+cd frontend
+npm run dev
+```
+
+Open `http://localhost:5173` in your browser. The frontend sends API requests to the backend on port `5000`.
+
 ### 1. Install dependencies
 
 From the repository root:
