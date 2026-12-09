@@ -2,10 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconArrowRight, IconCalendarEvent, IconMail, IconShieldCheck, IconUser } from '@tabler/icons-react';
 import { useAuth } from '../auth/AuthContext';
-
-function initials(name = '') {
-  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join('') || 'U';
-}
+import { getInitials } from '../initials';
 
 function formatDate(value) {
   if (!value) return 'Not available';
@@ -68,7 +65,7 @@ export default function MyProfile() {
 
       <section className="profile-identity panel" aria-label="Account overview">
         <div className="profile-identity__person">
-          <div className="profile-avatar" aria-hidden="true">{initials(user?.name)}</div>
+          <div className="profile-avatar" aria-hidden="true">{getInitials(user?.name, 'U')}</div>
           <div className="profile-identity__copy">
             <p className="eyebrow">SIGNED IN AS</p>
             <h2>{state.loading && !profile ? 'Loading profile…' : user?.name || 'Account holder'}</h2>

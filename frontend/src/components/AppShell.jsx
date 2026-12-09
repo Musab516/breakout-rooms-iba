@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { homeFor, useAuth } from '../auth/AuthContext';
+import { getInitials } from '../initials';
 import ThemeToggle from './ThemeToggle';
 
 const POLL_MS = 60 * 1000;
@@ -24,10 +25,6 @@ function useCount(path, enabled) {
 
 export function refreshCounts() {
   window.dispatchEvent(new Event('br:counts-changed'));
-}
-
-function initials(name = '') {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
 }
 
 export default function AppShell({ children }) {
@@ -65,7 +62,7 @@ export default function AppShell({ children }) {
           </nav>
           <div className="topbar__user">
             <ThemeToggle />
-            <span className="avatar" title={session?.user.name} aria-hidden="true">{initials(session?.user.name)}</span>
+            <span className="avatar" title={session?.user.name} aria-hidden="true">{getInitials(session?.user.name)}</span>
             <button type="button" className="link-btn" onClick={() => signOut('You have signed out.')}>Sign out</button>
           </div>
         </div>
