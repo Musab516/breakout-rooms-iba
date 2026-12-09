@@ -3,14 +3,10 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import ReviewActions from '../components/ReviewActions';
 import DateBlock from '../components/DateBlock';
-import { formatDate, karachiToday } from '../time';
+import { formatDate, formatKarachiTimestamp, karachiToday } from '../time';
 
 function overlaps(a, b) {
   return a.id !== b.id && a.room.id === b.room.id && a.date === b.date && a.startTime < b.endTime && a.endTime > b.startTime;
-}
-
-function submittedAt(iso) {
-  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' });
 }
 
 // SCRUM-27: Pending requests, soonest first, with approve/reject on each.
@@ -92,7 +88,7 @@ export default function AdminQueue() {
                 <div className="muted small">{b.room.location}</div>
                 <div>{b.student.name} <span className="muted">({b.student.erp})</span> · {b.attendeeCount} of {b.room.capacity} seats</div>
                 <div className="booking__purpose">{b.purpose}</div>
-                <div className="muted small">Submitted {submittedAt(b.createdAt)} · <Link to={`/bookings/${b.id}`}>Review details and history</Link></div>
+                <div className="muted small">Submitted {formatKarachiTimestamp(b.createdAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · <Link to={`/bookings/${b.id}`}>Review details and history</Link></div>
                 {clashes > 0 && (
                   <div className="warn small">Overlaps {clashes} other pending request{clashes > 1 ? 's' : ''} for this room. Approving this one will block {clashes > 1 ? 'them' : 'it'}.</div>
                 )}

@@ -4,13 +4,7 @@ import { IconArrowRight, IconBell, IconCalendarEvent, IconClock, IconSearch } fr
 import { useAuth } from '../auth/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import { refreshCounts } from '../components/AppShell';
-import { addDays, formatDate, karachiInstant, karachiToday } from '../time';
-
-function formatWhen(iso) {
-  return new Date(iso).toLocaleString('en-GB', {
-    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi'
-  });
-}
+import { addDays, formatDate, formatKarachiTimestamp, karachiInstant, karachiToday } from '../time';
 
 export default function Dashboard() {
   const { session, authedRequest } = useAuth();
@@ -115,7 +109,7 @@ export default function Dashboard() {
             <ul className="dashboard-notifications">
               {state.notifications.map(item => <li key={item.id} className={!item.read ? 'dashboard-notification--unread' : ''}>
                 <span className="dashboard-notification__dot" aria-hidden="true" />
-                <div><button type="button" className="dashboard-notification__message" onClick={() => openNotification(item)}>{item.message}</button><span className="muted small">{formatWhen(item.createdAt)}</span></div>
+                <div><button type="button" className="dashboard-notification__message" onClick={() => openNotification(item)}>{item.message}</button><span className="muted small">{formatKarachiTimestamp(item.createdAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>
               </li>)}
             </ul>
           ) : <div className="dashboard-empty"><p>No notifications yet. Booking updates will appear here.</p></div>}

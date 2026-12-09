@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { formatKarachiTimestamp } from '../time';
 
 const LABELS = {
   BOOKING_SUBMITTED: 'Request submitted',
@@ -8,10 +9,6 @@ const LABELS = {
   BOOKING_CANCELLED: 'Cancelled',
   BOOKING_COMPLETED: 'Completed'
 };
-
-function when(iso) {
-  return new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Karachi' });
-}
 
 // D4 12.3: status events in time order. `refreshKey` reloads after an action on the page.
 export default function BookingTimeline({ bookingId, studentId, refreshKey }) {
@@ -45,7 +42,7 @@ export default function BookingTimeline({ bookingId, studentId, refreshKey }) {
         <li key={`${e.type}-${e.createdAt}`} className={`timeline__item timeline__item--${e.status.toLowerCase()}`}>
           <div className="timeline__head">
             <strong>{LABELS[e.type] || e.type}</strong>
-            <span className="muted small">{when(e.createdAt)} · {who(e)}</span>
+            <span className="muted small">{formatKarachiTimestamp(e.createdAt, { dateStyle: 'medium', timeStyle: 'short' })} · {who(e)}</span>
           </div>
           {e.reason && <div className="small">{e.reason}</div>}
         </li>

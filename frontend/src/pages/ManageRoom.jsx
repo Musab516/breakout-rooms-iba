@@ -4,14 +4,10 @@ import { IconAlertTriangle, IconArrowLeft, IconPlus, IconTrash } from '@tabler/i
 import { useAuth } from '../auth/AuthContext';
 import Field from '../components/Field';
 import StatusBadge from '../components/StatusBadge';
-import { karachiToday } from '../time';
+import { formatKarachiTimestamp, karachiToday } from '../time';
 
 const HOURS = Array.from({ length: 19 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`);
 const LABELS = { name: 'Name', location: 'Location', capacity: 'Capacity', status: 'Status', facilities: 'Facilities' };
-
-function when(iso) {
-  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' });
-}
 
 function describeChange(c) {
   if (c.action === 'DEACTIVATED') return 'Deactivated';
@@ -295,7 +291,7 @@ export default function ManageRoom() {
                   <li key={`${c.createdAt}-${i}`} className={`timeline__item${c.action === 'DEACTIVATED' ? ' timeline__item--cancelled' : c.action === 'REACTIVATED' ? ' timeline__item--approved' : ''}`}>
                     <div className="timeline__head">
                       <strong>{describeChange(c)}</strong>
-                      <span className="muted small">{c.changedBy.name} · {when(c.createdAt)}</span>
+                      <span className="muted small">{c.changedBy.name} · {formatKarachiTimestamp(c.createdAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                   </li>
                 ))}

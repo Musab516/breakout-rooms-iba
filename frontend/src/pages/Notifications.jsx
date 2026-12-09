@@ -2,12 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { refreshCounts } from '../components/AppShell';
+import { formatKarachiTimestamp } from '../time';
 
 const LIMIT = 20;
-
-function when(iso) {
-  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' });
-}
 
 // SCRUM-24: in-app notifications, newest first, with mark-read.
 export default function Notifications() {
@@ -79,7 +76,7 @@ export default function Notifications() {
             <button type="button" className="notif__body" onClick={() => open(n)}>
               {!n.read && <span className="notif__dot" aria-label="Unread" />}
               <span className="notif__message">{n.message}</span>
-              <span className="muted small">{when(n.createdAt)}</span>
+              <span className="muted small">{formatKarachiTimestamp(n.createdAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
             </button>
             {!n.read && <button type="button" className="link-btn small" onClick={() => readOne(n)}>Mark as read</button>}
           </li>

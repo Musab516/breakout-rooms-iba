@@ -20,6 +20,10 @@ export function formatDate(date, options = {}) {
   });
 }
 
+export function formatKarachiTimestamp(iso, options = {}) {
+  return new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', ...options });
+}
+
 export function hourLabel(time) {
   const h = Number(time.slice(0, 2));
   const suffix = h < 12 ? 'am' : 'pm';
