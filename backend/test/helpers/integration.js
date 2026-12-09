@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs');
 const DB = process.env.TEST_DATABASE_URL;
 const skip = DB ? false : 'TEST_DATABASE_URL not set (use a disposable database, never the shared Supabase one)';
 
-const TABLES = 'users, email_verification_codes, rooms, room_blocks, room_changes, bookings, booking_events, notifications';
+const TABLES = 'users, email_verification_codes, rooms, room_blocks, room_changes, bookings, booking_events, notifications, booking_reminders';
 
 function useIntegrationServer({ rateLimit } = {}) {
   const ctx = { skip, sent: [], bookingEmails: [], emailShouldFail: false };
@@ -81,12 +81,12 @@ function useIntegrationServer({ rateLimit } = {}) {
   };
 
   // Inserts directly, skipping API checks, to set up states like Approved or already-started bookings.
-  ctx.insertBooking = async ({ studentId, roomId, date, start, end, status = 'Pending', purpose = 'Group study', attendeeCount = 2 }) => {
+  ctx.insertBooking = async ({ studentId, roomId, date, start, end, status = 'Pending', purpose = 'Group study', attendeeCount = 2, reviewedAt = null }) => {
     const id = `bk_${randomUUID()}`;
     await ctx.pool.query(
-      `INSERT INTO bookings (id, student_id, room_id, date, start_time, end_time, purpose, attendee_count, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [id, studentId, roomId, date, start, end, purpose, attendeeCount, status]
+      `INSERT INTO bookings (id, student_id, room_id, date, start_time, end_time, purpose, attendee_count, status, reviewed_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [id, studentId, roomId, date, start, end, purpose, attendeeCount, status, reviewedAt]
     );
     return id;
   };

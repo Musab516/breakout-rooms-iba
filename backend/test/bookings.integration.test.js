@@ -145,7 +145,7 @@ test('TC-18: students see only their own bookings; admins see all', { skip }, as
   assert.equal(list.body.data.length, 2);
   assert.ok(list.body.data.every(x => x.student.id === a.id));
   assert.deepEqual(list.body.data.map(x => x.date), ['2026-10-08', D], 'sorted by date ascending');
-  assert.deepEqual(list.body.data[1].room, { id: 'room_01', name: 'Breakout Room 1', location: 'Main Campus' });
+  assert.deepEqual(list.body.data[1].room, { id: 'room_01', name: 'Breakout Room 1', location: 'Main Campus', capacity: 8 });
   assert.deepEqual(list.body.data[1].student, { id: a.id, name: 'Student A', erp: '30001' });
 
   const pending = await ctx.request('GET', '/bookings?status=Pending', { token: tokenA });
@@ -159,7 +159,7 @@ test('TC-18: students see only their own bookings; admins see all', { skip }, as
 
   const detail = await ctx.request('GET', `/bookings/${mine}`, { token: tokenA });
   assert.equal(detail.status, 200);
-  assert.deepEqual(detail.body.data.room, { name: 'Breakout Room 1', location: 'Main Campus' });
+  assert.deepEqual(detail.body.data.room, { name: 'Breakout Room 1', location: 'Main Campus', capacity: 8 });
   assert.deepEqual(detail.body.data.student, { name: 'Student A', erp: '30001' });
 
   const all = await ctx.request('GET', '/bookings', { token: admin });

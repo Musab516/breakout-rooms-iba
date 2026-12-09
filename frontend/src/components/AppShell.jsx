@@ -43,10 +43,11 @@ export default function AppShell({ children }) {
         <div className="topbar__inner">
           <Link to={homeFor(session?.user.role)} className="brand">
             <img className="brand__mark" src="/iba-logo.png" alt="" width="30" height="30" />
-            <span className="brand__name">Breakout Rooms</span>
+            <span className="brand__name">Breakout Rooms IBA</span>
             {isAdmin && <span className="brand__tag">Admin</span>}
           </Link>
           <nav className="topbar__nav" aria-label="Main">
+            {!isAdmin && <NavLink to="/dashboard">Dashboard</NavLink>}
             {isAdmin && (
               <NavLink to="/admin" end>
                 Queue{pending > 0 && <span className="count" aria-label={`${pending} pending`}>{pending}</span>}
@@ -59,6 +60,8 @@ export default function AppShell({ children }) {
                 Notifications{unread > 0 && <span className="count">{unread}</span>}
               </NavLink>
             )}
+            <NavLink to="/profile">My profile</NavLink>
+            <NavLink to="/help">Help &amp; Support</NavLink>
           </nav>
           <div className="topbar__user">
             <ThemeToggle />
@@ -68,6 +71,13 @@ export default function AppShell({ children }) {
         </div>
       </header>
       <main className="page" key={pathname}>{children}</main>
+      <footer className="site-footer">
+        <div className="site-footer__inner">
+          <span className="site-footer__brand">Breakout Rooms IBA</span>
+          <span className="site-footer__caption">Room booking workspace</span>
+          <Link to="/help">Help &amp; Support</Link>
+        </div>
+      </footer>
     </div>
   );
 }
