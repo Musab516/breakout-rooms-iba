@@ -90,6 +90,12 @@ npm run dev
 
 Open `http://localhost:5173` in your browser. The frontend sends API requests to the backend on port `5000`.
 
+### Troubleshooting
+
+- **The frontend cannot load data:** Make sure the backend is running, then open `http://localhost:5000/api/v1/health`. A healthy API returns a success response.
+- **The API is running but database requests fail:** Check `DATABASE_URL` in `backend/.env`, then run `npm run check:db` from `backend/` to verify the connection.
+- **Integration tests fail against the shared database:** Use a disposable database with `TEST_DATABASE_URL`; integration tests clear project tables.
+
 ### 1. Install dependencies
 
 From the repository root:
