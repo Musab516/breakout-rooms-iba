@@ -27,7 +27,7 @@ test('TC-31: expired Pending -> Rejected, finished Approved -> Completed, future
   const cancelled = await ctx.insertBooking({ ...room, start: '09:00', end: '10:00', status: 'Cancelled' });
 
   ctx.setKarachiNow(TODAY, '12:00');
-  assert.deepEqual(await runBookingTransitions(), { expired: 2, completed: 1 });
+  assert.deepEqual(await runBookingTransitions(), { expired: 2, completed: 1, reminders: 0 });
 
   const exp = await row(expiredPending);
   assert.equal(exp.status, 'Rejected');
@@ -48,13 +48,13 @@ test('TC-31: expired Pending -> Rejected, finished Approved -> Completed, future
 
   assert.deepEqual(ctx.bookingEmails.map(e => [e.to, e.type]), [[a.email, 'BOOKING_REJECTED'], [a.email, 'BOOKING_REJECTED']], 'emails for expiry only, none for completion');
 
-  assert.deepEqual(await runBookingTransitions(), { expired: 0, completed: 0 }, 'rerun is a no-op');
+  assert.deepEqual(await runBookingTransitions(), { expired: 0, completed: 0, reminders: 0 }, 'rerun is a no-op');
   assert.equal(Number((await ctx.pool.query('SELECT COUNT(*) FROM booking_events')).rows[0].count), 3);
   assert.equal(Number((await ctx.pool.query('SELECT COUNT(*) FROM notifications')).rows[0].count), 2);
   assert.equal(ctx.bookingEmails.length, 2);
 
   ctx.setKarachiNow(TODAY, '16:00');
-  assert.deepEqual(await runBookingTransitions(), { expired: 1, completed: 2 }, 'later run picks up the rest');
+  assert.deepEqual(await runBookingTransitions(), { expired: 1, completed: 2, reminders: 0 }, 'later run picks up the rest');
 });
 
 test('job uses Karachi time: 23:30 UTC on the 4th is already 04:30 on the 5th in Karachi', { skip }, async () => {
@@ -62,7 +62,7 @@ test('job uses Karachi time: 23:30 UTC on the 4th is already 04:30 on the 5th in
   const a = await ctx.createUser({ email: 'a@khi.iba.edu.pk', erp: '30001' });
   const id = await ctx.insertBooking({ studentId: a.id, roomId: 'room_01', date: TODAY, start: '01:00', end: '02:00', status: 'Approved' });
   ctx.clock.setNow('2026-10-04T23:30:00Z');
-  assert.deepEqual(await runBookingTransitions(), { expired: 0, completed: 1 });
+  assert.deepEqual(await runBookingTransitions(), { expired: 0, completed: 1, reminders: 0 });
   assert.equal((await row(id)).status, 'Completed');
 });
 

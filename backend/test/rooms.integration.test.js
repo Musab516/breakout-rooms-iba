@@ -22,7 +22,7 @@ test('TC-09: student lists Active rooms only, filters by capacity, cannot ask fo
   assert.equal(all.status, 200);
   assert.deepEqual(all.body.data.map(r => r.name), ['Breakout Room 1', 'Breakout Room 2']);
   assert.deepEqual(all.body.pagination, { total: 2, page: 1, limit: 20, totalPages: 1 });
-  assert.deepEqual(Object.keys(all.body.data[0]).sort(), ['capacity', 'id', 'location', 'name', 'status']);
+  assert.deepEqual(Object.keys(all.body.data[0]).sort(), ['capacity', 'facilities', 'id', 'location', 'name', 'status']);
 
   const big = await get('/rooms?minCapacity=6', student);
   assert.deepEqual(big.body.data.map(r => r.name), ['Breakout Room 1']);

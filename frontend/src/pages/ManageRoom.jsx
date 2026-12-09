@@ -7,7 +7,7 @@ import StatusBadge from '../components/StatusBadge';
 import { karachiToday } from '../time';
 
 const HOURS = Array.from({ length: 19 }, (_, i) => `${String(i + 6).padStart(2, '0')}:00`);
-const LABELS = { name: 'Name', location: 'Location', capacity: 'Capacity', status: 'Status' };
+const LABELS = { name: 'Name', location: 'Location', capacity: 'Capacity', status: 'Status', facilities: 'Facilities' };
 
 function when(iso) {
   return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' });
@@ -43,7 +43,7 @@ export default function ManageRoom() {
   const [loadError, setLoadError] = useState('');
   const [changes, setChanges] = useState([]);
 
-  const [details, setDetails] = useState({ name: '', location: '', capacity: '' });
+  const [details, setDetails] = useState({ name: '', location: '', capacity: '', facilities: '' });
   const [detailErrors, setDetailErrors] = useState({});
   const [detailBanner, setDetailBanner] = useState(null);
   const [savingDetails, setSavingDetails] = useState(false);
@@ -65,7 +65,7 @@ export default function ManageRoom() {
 
   const applyRoom = useCallback(data => {
     setRoom(data);
-    setDetails({ name: data.name, location: data.location, capacity: String(data.capacity) });
+    setDetails({ name: data.name, location: data.location, capacity: String(data.capacity), facilities: (data.facilities || []).join(', ') });
     setHours(data.bookableHours);
     setRows((data.blocks || []).map(toRow));
   }, []);
@@ -89,6 +89,9 @@ export default function ManageRoom() {
     if (details.name.trim().length < 2) local.name = 'Name must be 2-100 characters.';
     if (details.location.trim().length < 2) local.location = 'Location must be 2-100 characters.';
     if (!Number.isInteger(capacity) || capacity < 1 || capacity > 50) local.capacity = 'Capacity must be a whole number from 1 to 50.';
+    const facilities = details.facilities.split(',').map(f => f.trim()).filter(Boolean);
+    if (facilities.length > 20 || facilities.some(f => f.length > 50)) local.facilities = 'List up to 20 facilities, each no longer than 50 characters.';
+    if (new Set(facilities.map(f => f.toLowerCase())).size !== facilities.length) local.facilities = 'Remove duplicate facilities.';
     setDetailErrors(local);
     if (Object.keys(local).length) return;
 
@@ -96,6 +99,7 @@ export default function ManageRoom() {
     if (details.name.trim() !== room.name) body.name = details.name.trim();
     if (details.location.trim() !== room.location) body.location = details.location.trim();
     if (capacity !== room.capacity) body.capacity = capacity;
+    if (JSON.stringify(facilities) !== JSON.stringify(room.facilities || [])) body.facilities = facilities;
     if (!Object.keys(body).length) { setDetailBanner({ type: 'success', text: 'Nothing to save.' }); return; }
 
     setSavingDetails(true);
@@ -204,6 +208,9 @@ export default function ManageRoom() {
                 {props => <input {...props} type="number" min={1} max={50} inputMode="numeric" value={details.capacity} onChange={e => { setDetails(d => ({ ...d, capacity: e.target.value })); setDetailErrors({}); }} />}
               </Field>
             </div>
+            <Field id="mr-facilities" label="Facilities" error={detailErrors.facilities} hint="Separate features with commas, such as Whiteboard, Screen.">
+              {props => <input {...props} type="text" maxLength={1000} value={details.facilities} onChange={e => { setDetails(d => ({ ...d, facilities: e.target.value })); setDetailErrors({}); }} />}
+            </Field>
             <div className="panel__foot">
               <button type="submit" className="btn btn--small" disabled={savingDetails}>{savingDetails ? 'Saving…' : 'Save details'}</button>
             </div>
