@@ -86,7 +86,7 @@ export default function AdminQueue() {
               <DateBlock date={b.date} />
               <div className="booking__main">
                 <div className="booking__title">
-                <strong>{b.room.name}</strong>
+                  <strong>{b.room.name}</strong>
                   <span className="booking__when">{b.startTime}–{b.endTime}</span>
                 </div>
                 <div className="muted small">{b.room.location}</div>

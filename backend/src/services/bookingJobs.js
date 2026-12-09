@@ -59,7 +59,9 @@ async function runBookingTransitions(now = clock.now()) {
 }
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
-const REMINDER_WINDOW_HOURS = 36;
+// Remind once, within a day of the start. A booking approved inside that day is
+// skipped: the approval email arrived moments ago and already says when and where.
+const REMINDER_WINDOW_HOURS = 24;
 
 async function runBookingReminders(now = clock.now()) {
   const reminders = await transaction(async client => {
@@ -72,6 +74,7 @@ async function runBookingReminders(now = clock.now()) {
        WHERE b.status='Approved'
          AND (b.date + b.start_time) AT TIME ZONE 'Asia/Karachi' > $1
          AND (b.date + b.start_time) AT TIME ZONE 'Asia/Karachi' <= $1 + $2::interval
+         AND COALESCE(b.reviewed_at, b.created_at) <= (b.date + b.start_time) AT TIME ZONE 'Asia/Karachi' - $2::interval
          AND (
            NOT EXISTS (SELECT 1 FROM booking_reminders br WHERE br.booking_id=b.id)
            OR EXISTS (SELECT 1 FROM booking_reminders br WHERE br.booking_id=b.id AND br.email_sent_at IS NULL AND br.email_attempts < 3)

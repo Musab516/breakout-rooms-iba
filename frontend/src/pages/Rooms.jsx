@@ -77,7 +77,7 @@ export default function Rooms() {
         location: 'location' in changes ? changes.location : location,
         minCapacity: 'minCapacity' in changes ? changes.minCapacity : minCapacity
       };
-      localStorage.setItem(preferenceKey, JSON.stringify(nextSaved));
+      try { localStorage.setItem(preferenceKey, JSON.stringify(nextSaved)); } catch { /* storage unavailable */ }
       setSavedFilters(nextSaved);
     }
     const next = new URLSearchParams(params);
@@ -92,7 +92,7 @@ export default function Rooms() {
   }
 
   function clearFilters() {
-    localStorage.removeItem(preferenceKey);
+    try { localStorage.removeItem(preferenceKey); } catch { /* storage unavailable */ }
     setSavedFilters({ location: '', minCapacity: '' });
     setLocationInput('');
     setParams({});

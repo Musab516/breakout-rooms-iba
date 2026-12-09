@@ -657,3 +657,7 @@ a.btn { text-decoration: none; }
   .page__head { margin-bottom: 18px; }
   .page__head h1 { font-size: 28px; }
 }
+
+@media (max-width: 640px) {
+  .topbar__nav { flex-wrap: wrap; overflow: visible; row-gap: 2px; }
+}
